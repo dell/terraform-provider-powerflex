@@ -82,7 +82,7 @@ After the execution of above resource block, device would have been created on t
 - `device_capacity` (Number) Capacity of the device in GB.
 - `device_group_id` (String) Device Group ID (Gen2 5.x only). Replaces `storage_pool_id` for Gen2 systems.
 - `external_acceleration_type` (String) External acceleration type of the device. Valid values are `None`, `Read`, `Write`, `ReadAndWrite`.
-- `media_type` (String) Media type of the device. Valid values are `HDD`, `SSD`.
+- `media_type` (String) Media type of the device. Valid values are `HDD`, `SSD`, `PMEM`.
 - `name` (String) The name of the device.
 - `protection_domain_id` (String) ID of the protection domain. Conflicts with `protection_domain_name`. Cannot be updated.
 - `protection_domain_name` (String) Name of the protection domain. Conflicts with `protection_domain_id`. Cannot be updated.

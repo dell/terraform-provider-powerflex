@@ -26,6 +26,8 @@ type DeviceGroupParam struct {
 	Name *string `json:"name,omitempty"`
 	// Protection Domain ID
 	ProtectionDomainId string `json:"protectionDomainId"`
+	// Media type (e.g. HDD, SSD, PMEM)
+	MediaType *string `json:"mediaType,omitempty"`
 }
 
 type _DeviceGroupParam DeviceGroupParam
@@ -80,6 +82,38 @@ func (o *DeviceGroupParam) SetName(v string) {
 	o.Name = &v
 }
 
+// GetMediaType returns the MediaType field value if set, zero value otherwise.
+func (o *DeviceGroupParam) GetMediaType() string {
+	if o == nil || IsNil(o.MediaType) {
+		var ret string
+		return ret
+	}
+	return *o.MediaType
+}
+
+// GetMediaTypeOk returns a tuple with the MediaType field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *DeviceGroupParam) GetMediaTypeOk() (*string, bool) {
+	if o == nil || IsNil(o.MediaType) {
+		return nil, false
+	}
+	return o.MediaType, true
+}
+
+// HasMediaType returns a boolean if a field has been set.
+func (o *DeviceGroupParam) HasMediaType() bool {
+	if o != nil && !IsNil(o.MediaType) {
+		return true
+	}
+
+	return false
+}
+
+// SetMediaType gets a reference to the given string and assigns it to the MediaType field.
+func (o *DeviceGroupParam) SetMediaType(v string) {
+	o.MediaType = &v
+}
+
 // GetProtectionDomainId returns the ProtectionDomainId field value
 func (o *DeviceGroupParam) GetProtectionDomainId() string {
 	if o == nil {
@@ -118,6 +152,9 @@ func (o DeviceGroupParam) ToMap() (map[string]interface{}, error) {
 		toSerialize["name"] = o.Name
 	}
 	toSerialize["protectionDomainId"] = o.ProtectionDomainId
+	if !IsNil(o.MediaType) {
+		toSerialize["mediaType"] = o.MediaType
+	}
 	return toSerialize, nil
 }
 

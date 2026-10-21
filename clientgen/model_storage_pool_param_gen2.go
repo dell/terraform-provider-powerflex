@@ -52,6 +52,8 @@ type StoragePoolParamGen2 struct {
 	ProtectionScheme *string `json:"protectionScheme,omitempty"`
 	// Compression method
 	CompressionMethod *string `json:"compressionMethod,omitempty"`
+	// Device Group ID to associate with the Storage Pool (Gen2)
+	DeviceGroupId *string `json:"deviceGroupId,omitempty"`
 }
 
 type _StoragePoolParamGen2 StoragePoolParamGen2
@@ -539,6 +541,38 @@ func (o *StoragePoolParamGen2) SetCompressionMethod(v string) {
 	o.CompressionMethod = &v
 }
 
+// GetDeviceGroupId returns the DeviceGroupId field value if set, zero value otherwise.
+func (o *StoragePoolParamGen2) GetDeviceGroupId() string {
+	if o == nil || IsNil(o.DeviceGroupId) {
+		var ret string
+		return ret
+	}
+	return *o.DeviceGroupId
+}
+
+// GetDeviceGroupIdOk returns a tuple with the DeviceGroupId field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *StoragePoolParamGen2) GetDeviceGroupIdOk() (*string, bool) {
+	if o == nil || IsNil(o.DeviceGroupId) {
+		return nil, false
+	}
+	return o.DeviceGroupId, true
+}
+
+// HasDeviceGroupId returns a boolean if a field has been set.
+func (o *StoragePoolParamGen2) HasDeviceGroupId() bool {
+	if o != nil && !IsNil(o.DeviceGroupId) {
+		return true
+	}
+
+	return false
+}
+
+// SetDeviceGroupId gets a reference to the given string and assigns it to the DeviceGroupId field.
+func (o *StoragePoolParamGen2) SetDeviceGroupId(v string) {
+	o.DeviceGroupId = &v
+}
+
 func (o StoragePoolParamGen2) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -589,6 +623,9 @@ func (o StoragePoolParamGen2) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.CompressionMethod) {
 		toSerialize["compressionMethod"] = o.CompressionMethod
+	}
+	if !IsNil(o.DeviceGroupId) {
+		toSerialize["deviceGroupId"] = o.DeviceGroupId
 	}
 	return toSerialize, nil
 }

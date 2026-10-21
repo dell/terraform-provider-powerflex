@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"terraform-provider-powerflex/clientgen"
 	"terraform-provider-powerflex/powerflex/helper"
 
 	"terraform-provider-powerflex/powerflex/models"
@@ -46,8 +47,9 @@ func StoragepoolResource() resource.Resource {
 }
 
 type storagepoolResource struct {
-	client *goscaleio.Client
-	system *goscaleio.System
+	client    *goscaleio.Client
+	system    *goscaleio.System
+	genClient *clientgen.APIClient
 }
 
 func (r *storagepoolResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -69,6 +71,7 @@ func (r *storagepoolResource) Configure(_ context.Context, req resource.Configur
 	}
 
 	r.client = req.ProviderData.(*powerflexProvider).client
+	r.genClient = req.ProviderData.(*powerflexProvider).genClient
 	system, err := helper.GetFirstSystem(r.client)
 	if err != nil {
 		resp.Diagnostics.AddError(
@@ -264,14 +267,72 @@ func (r *storagepoolResource) Create(ctx context.Context, req resource.CreateReq
 		payload.RmcacheWriteHandlingMode = plan.RmCacheWriteHandlingMode.ValueString()
 	}
 
-	// create the storage pool
-	sp, err := pd.CreateStoragePool(payload)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error creating Storage Pool",
-			"Could not create Storage Pool, unexpected error: "+err.Error(),
-		)
-		return
+	// Gen2 (5.x) mode: if any Gen2-only parameter is set, create the storage pool
+	// via the Gen2 API so device_group_id/protection_scheme/erasure_coding_policy/
+	// compression_method are actually applied instead of being silently dropped.
+	isGen2 := (!plan.DeviceGroupID.IsNull() && plan.DeviceGroupID.ValueString() != "") ||
+		(!plan.ProtectionScheme.IsNull() && plan.ProtectionScheme.ValueString() != "") ||
+		(!plan.CompressionMethod.IsNull() && plan.CompressionMethod.ValueString() != "")
+
+	var sp string
+
+	if isGen2 {
+		if r.genClient == nil {
+			resp.Diagnostics.AddError(
+				"Gen2 API Client Not Available",
+				"The Gen2 API client is required to create a storage pool using device_group_id, "+
+					"protection_scheme, or compression_method. Ensure the PowerFlex system supports Gen2 APIs (5.0+).",
+			)
+			return
+		}
+
+		gen2Payload := clientgen.StoragePoolParamGen2{
+			Name:               plan.Name.ValueString(),
+			ProtectionDomainId: pd.ProtectionDomain.ID,
+			MediaType:          clientgen.PtrString(plan.MediaType.ValueString()),
+			UseRmcache:         clientgen.PtrString(payload.UseRmcache),
+			UseRfcache:         clientgen.PtrString(payload.UseRfcache),
+			ZeroPaddingEnabled: clientgen.PtrString(payload.ZeroPaddingEnabled),
+		}
+		if payload.SparePercentage != "" {
+			gen2Payload.SparePercentage = clientgen.PtrString(payload.SparePercentage)
+		}
+		if payload.RmcacheWriteHandlingMode != "" {
+			gen2Payload.RmcacheWriteHandlingMode = clientgen.PtrString(payload.RmcacheWriteHandlingMode)
+		}
+		if !plan.DeviceGroupID.IsNull() && plan.DeviceGroupID.ValueString() != "" {
+			gen2Payload.DeviceGroupId = clientgen.PtrString(plan.DeviceGroupID.ValueString())
+		}
+		if !plan.ProtectionScheme.IsNull() && plan.ProtectionScheme.ValueString() != "" {
+			gen2Payload.ProtectionScheme = clientgen.PtrString(plan.ProtectionScheme.ValueString())
+		}
+		if !plan.CompressionMethod.IsNull() && plan.CompressionMethod.ValueString() != "" {
+			gen2Payload.CompressionMethod = clientgen.PtrString(plan.CompressionMethod.ValueString())
+		}
+		if !plan.ErasureCodingPolicy.IsNull() && plan.ErasureCodingPolicy.ValueString() != "" {
+			gen2Payload.ErasureCodingPolicy = clientgen.PtrString(plan.ErasureCodingPolicy.ValueString())
+		}
+
+		result, _, err2 := r.genClient.StoragePoolAPI.CreateStoragePoolGen2(ctx).StoragePoolParamGen2(gen2Payload).Execute()
+		if err2 != nil {
+			resp.Diagnostics.AddError(
+				"Error creating Storage Pool",
+				"Could not create Storage Pool, unexpected error: "+err2.Error(),
+			)
+			return
+		}
+		sp = result.GetId()
+	} else {
+		// create the storage pool (Gen1)
+		var err2 error
+		sp, err2 = pd.CreateStoragePool(payload)
+		if err2 != nil {
+			resp.Diagnostics.AddError(
+				"Error creating Storage Pool",
+				"Could not create Storage Pool, unexpected error: "+err2.Error(),
+			)
+			return
+		}
 	}
 	initialSpResponse, err := pd.FindStoragePool(sp, "", "")
 	if err != nil {
