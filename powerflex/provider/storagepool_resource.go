@@ -830,5 +830,14 @@ func (r *storagepoolResource) Delete(ctx context.Context, req resource.DeleteReq
 
 // Function used to ImportState for Storagepool Resource
 func (r *storagepoolResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty (it only sets the
+	// id attribute when non-empty, to support identity-based import). Without
+	// this guard, importing with an empty ID leaves the entire state null,
+	// which Read() cannot handle and surfaces a confusing framework-level
+	// "Value Conversion Error" instead of a clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Could not get storagepool", "Please provide a valid storage pool ID")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
