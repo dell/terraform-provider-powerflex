@@ -268,8 +268,8 @@ func (r *storagepoolResource) Create(ctx context.Context, req resource.CreateReq
 	}
 
 	// Gen2 (5.x) mode: if any Gen2-only parameter is set, create the storage pool
-	// via the Gen2 API so device_group_id/protection_scheme/erasure_coding_policy/
-	// compression_method are actually applied instead of being silently dropped.
+	// via the Gen2 API so device_group_id/protection_scheme/compression_method
+	// are actually applied instead of being silently dropped.
 	isGen2 := (!plan.DeviceGroupID.IsNull() && plan.DeviceGroupID.ValueString() != "") ||
 		(!plan.ProtectionScheme.IsNull() && plan.ProtectionScheme.ValueString() != "") ||
 		(!plan.CompressionMethod.IsNull() && plan.CompressionMethod.ValueString() != "")
@@ -286,31 +286,62 @@ func (r *storagepoolResource) Create(ctx context.Context, req resource.CreateReq
 			return
 		}
 
+		if plan.DeviceGroupID.IsNull() || plan.DeviceGroupID.ValueString() == "" {
+			resp.Diagnostics.AddError(
+				"Missing Required Attribute",
+				"device_group_id is required to create a Gen2 Erasure Coding Storage Pool.",
+			)
+			return
+		}
+		if plan.ProtectionScheme.IsNull() || plan.ProtectionScheme.ValueString() == "" {
+			resp.Diagnostics.AddError(
+				"Missing Required Attribute",
+				"protection_scheme is required to create a Gen2 Erasure Coding Storage Pool.",
+			)
+			return
+		}
+		useAllAvailable := !plan.UseAllAvailableCapacity.IsNull() && plan.UseAllAvailableCapacity.ValueBool()
+		hasPhysicalSize := !plan.PhysicalSizeGB.IsNull() && !plan.PhysicalSizeGB.IsUnknown()
+		if !useAllAvailable && !hasPhysicalSize {
+			resp.Diagnostics.AddError(
+				"Missing Required Attribute",
+				"Either physical_size_gb or use_all_available_capacity must be set to create a Gen2 Erasure Coding Storage Pool.",
+			)
+			return
+		}
+
+		// The Gen2 EC creation API only accepts a small, fixed set of fields
+		// (protectionDomainId, deviceGroupId, gen, name, compressionMethod,
+		// numDataSlices, numProtectionSlices, and one of physicalSizeGB /
+		// useAllAvailableCapacity). mediaType, use_rmcache, use_rfcache,
+		// zero_padding_enabled, spare_percentage, rm_cache_write_handling_mode,
+		// and erasure_coding_policy are not accepted here; the real API rejects
+		// them as illegal parameters or, for erasure_coding_policy, has no such
+		// field at creation time at all (use powerflex_storage_pool_erasure_coding
+		// after creation instead).
 		gen2Payload := clientgen.StoragePoolParamGen2{
 			Name:               plan.Name.ValueString(),
 			ProtectionDomainId: pd.ProtectionDomain.ID,
-			MediaType:          clientgen.PtrString(plan.MediaType.ValueString()),
-			UseRmcache:         clientgen.PtrString(payload.UseRmcache),
-			UseRfcache:         clientgen.PtrString(payload.UseRfcache),
-			ZeroPaddingEnabled: clientgen.PtrString(payload.ZeroPaddingEnabled),
+			Gen:                clientgen.PtrString("EC"),
+			DeviceGroupId:      clientgen.PtrString(plan.DeviceGroupID.ValueString()),
 		}
-		if payload.SparePercentage != "" {
-			gen2Payload.SparePercentage = clientgen.PtrString(payload.SparePercentage)
+		// Protection scheme determines the data/protection slice counts;
+		// it is never sent to the API as a raw string.
+		numDataSlices := "2"
+		numProtectionSlices := "2"
+		if plan.ProtectionScheme.ValueString() == "EightPlusTwo" {
+			numDataSlices = "8"
 		}
-		if payload.RmcacheWriteHandlingMode != "" {
-			gen2Payload.RmcacheWriteHandlingMode = clientgen.PtrString(payload.RmcacheWriteHandlingMode)
-		}
-		if !plan.DeviceGroupID.IsNull() && plan.DeviceGroupID.ValueString() != "" {
-			gen2Payload.DeviceGroupId = clientgen.PtrString(plan.DeviceGroupID.ValueString())
-		}
-		if !plan.ProtectionScheme.IsNull() && plan.ProtectionScheme.ValueString() != "" {
-			gen2Payload.ProtectionScheme = clientgen.PtrString(plan.ProtectionScheme.ValueString())
-		}
+		gen2Payload.NumDataSlices = clientgen.PtrString(numDataSlices)
+		gen2Payload.NumProtectionSlices = clientgen.PtrString(numProtectionSlices)
+
 		if !plan.CompressionMethod.IsNull() && plan.CompressionMethod.ValueString() != "" {
 			gen2Payload.CompressionMethod = clientgen.PtrString(plan.CompressionMethod.ValueString())
 		}
-		if !plan.ErasureCodingPolicy.IsNull() && plan.ErasureCodingPolicy.ValueString() != "" {
-			gen2Payload.ErasureCodingPolicy = clientgen.PtrString(plan.ErasureCodingPolicy.ValueString())
+		if useAllAvailable {
+			gen2Payload.UseAllAvailableCapacity = clientgen.PtrBool(true)
+		} else {
+			gen2Payload.PhysicalSizeGB = clientgen.PtrString(strconv.FormatInt(plan.PhysicalSizeGB.ValueInt64(), 10))
 		}
 
 		result, _, err2 := r.genClient.StoragePoolAPI.CreateStoragePoolGen2(ctx).StoragePoolParamGen2(gen2Payload).Execute()
