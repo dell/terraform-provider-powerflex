@@ -261,5 +261,13 @@ func (r *resourceGroupResource) Delete(ctx context.Context, req resource.DeleteR
 // ImportState - function to ImportState for ResourceGroup resource.
 func (r *resourceGroupResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	tflog.Debug(ctx, "[POWERFLEX] ImportState :-- "+helper.PrettyJSON(req))
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Error in getting ResourceGroup details", "Please provide a valid resource group ID")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

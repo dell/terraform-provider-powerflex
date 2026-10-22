@@ -660,5 +660,13 @@ func (r *sdcHostResource) Delete(ctx context.Context, req resource.DeleteRequest
 // ImportState - function to ImportState for SDC resource.
 func (r *sdcHostResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	tflog.Debug(ctx, "[POWERFLEX] ImportState :-- "+helper.PrettyJSON(req))
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Error refreshing SDC state", "Please provide a valid SDC IP")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("ip"), req, resp)
 }

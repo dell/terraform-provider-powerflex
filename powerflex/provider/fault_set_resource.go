@@ -254,5 +254,13 @@ func (r *faultSetResource) Delete(ctx context.Context, req resource.DeleteReques
 
 // Function used to ImportState for fault set Resource
 func (r *faultSetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Error while getting fault set", "Please provide a valid fault set ID")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

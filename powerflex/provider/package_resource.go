@@ -326,5 +326,13 @@ func (r *packageResource) Delete(ctx context.Context, req resource.DeleteRequest
 }
 
 // ImportState imports the resource
-func (r *packageResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+// Import is not supported for this resource (documented in docs/resources/package.md).
+// Leaving state unset here (rather than a no-op) previously surfaced a
+// confusing framework-level "Value Conversion Error" for any import attempt
+// instead of a clear message.
+func (r *packageResource) ImportState(_ context.Context, _ resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resp.Diagnostics.AddError(
+		"Import Not Supported",
+		"Import functionality is not supported for powerflex_package.",
+	)
 }

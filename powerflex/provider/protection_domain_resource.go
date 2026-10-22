@@ -313,6 +313,14 @@ func (d *protectionDomainResource) Delete(ctx context.Context, req resource.Dele
 }
 
 func (d *protectionDomainResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Unable to Read Powerflex ProtectionDomain", "Please provide a valid protection domain ID")
+		return
+	}
 	// Retrieve import ID and save to id attribute
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

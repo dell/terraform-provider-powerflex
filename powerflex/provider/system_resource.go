@@ -458,24 +458,30 @@ func (r *systemResource) Delete(ctx context.Context, req resource.DeleteRequest,
 }
 
 func (r *systemResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Error in importing system", "Please provide a valid system ID")
+		return
+	}
 	// Retrieve import ID and save to id attribute
-	if req.ID != "" {
-		systems, err := r.client.GetInstance("")
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error in getting system instance on the PowerFlex cluster",
-				"Could not get system instance, unexpected err: "+err.Error(),
-			)
-			return
-		}
+	systems, err := r.client.GetInstance("")
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Error in getting system instance on the PowerFlex cluster",
+			"Could not get system instance, unexpected err: "+err.Error(),
+		)
+		return
+	}
 
-		if req.ID != systems[0].ID {
-			resp.Diagnostics.AddError(
-				"Error in importing system",
-				"Could not import system with ID: "+req.ID,
-			)
-			return
-		}
+	if req.ID != systems[0].ID {
+		resp.Diagnostics.AddError(
+			"Error in importing system",
+			"Could not import system with ID: "+req.ID,
+		)
+		return
 	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
