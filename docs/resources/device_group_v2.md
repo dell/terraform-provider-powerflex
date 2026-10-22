@@ -74,6 +74,7 @@ output "device_group" {
 
 ### Optional
 
+- `media_type` (String) Media type of the device group. Valid values are `HDD`, `SSD`, `PMEM`.
 - `name` (String) The name of the device group.
 
 ### Read-Only

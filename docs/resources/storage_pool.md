@@ -128,8 +128,9 @@ After the execution of above resource block, storage pool would have been create
 - `capacity_alert_high_threshold` (Number) Set the threshold for triggering capacity usage high-priority alert.
 - `compression_method` (String) Compression method for the Storage Pool (Gen2 5.x only). Valid values: `None`, `Normal`.
 - `device_group_id` (String) Device Group ID for the Storage Pool (Gen2 5.x only). Replaces direct device assignment.
-- `erasure_coding_policy` (String) Erasure Coding policy for the Storage Pool (Gen2 5.x only). Valid values: `none`, `rs_2_1`, `rs_4_1`.
+- `erasure_coding_policy` (String) Erasure Coding policy for the Storage Pool (Gen2 5.x only). Valid values: `none`, `rs_2_1`, `rs_4_1`. **Note**: this is not applied at creation time; use the `powerflex_storage_pool_erasure_coding` resource to set it after the pool is created.
 - `fragmentation` (Boolean) Enable or disable fragmentation in the Storage Pool
+- `physical_size_gb` (Number) Physical size of the Storage Pool in GB (Gen2 5.x only). Required when creating a Gen2 Erasure Coding Storage Pool unless `use_all_available_capacity` is set.
 - `protected_maintenance_mode_bw_limit_per_device_in_kbps` (Number) The maximum bandwidth of protected maintenance mode migration I/Os, in KB per second, per device
 - `protected_maintenance_mode_io_priority_policy` (String) Set the I/O priority policy for protected maintenance mode for a specific Storage Pool. Valid values are `unlimited`, `limitNumOfConcurrentIos` and `favorAppIos`
 - `protected_maintenance_mode_num_of_concurrent_ios_per_device` (Number) The maximum number of concurrent protected maintenance mode migration I/Os per device
@@ -145,6 +146,7 @@ After the execution of above resource block, storage pool would have been create
 - `replication_journal_capacity` (Number) This defines the maximum percentage of Storage Pool capacity that can be used by replication for the journal. Before deleting the storage pool, this has to be set to 0.
 - `rm_cache_write_handling_mode` (String) Sets the Read RAM Cache write handling mode of the specified Storage Pool
 - `spare_percentage` (Number) Sets the spare capacity reservation policy
+- `use_all_available_capacity` (Boolean) Whether to use all available capacity for the Storage Pool (Gen2 5.x only). Required when creating a Gen2 Erasure Coding Storage Pool unless `physical_size_gb` is set.
 - `use_rfcache` (Boolean) Enable/Disable RFcache on a specific storage pool
 - `use_rmcache` (Boolean) Enable/Disable RMcache on a specific storage pool
 - `vtree_migration_bw_limit_per_device_in_kbps` (Number) The maximum bandwidth of V-Tree migration IOs, in KB per second, per device

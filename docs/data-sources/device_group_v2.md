@@ -86,6 +86,7 @@ data "powerflex_device_group_v2" "by_pd" {
 Read-Only:
 
 - `id` (String) Device Group ID.
+- `media_type` (String) Media type of the device group.
 - `name` (String) Device Group name.
 - `num_of_devices` (Number) Number of devices in the group.
 - `protection_domain_id` (String) Protection Domain ID.
