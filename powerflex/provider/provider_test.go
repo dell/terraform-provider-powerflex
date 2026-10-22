@@ -21,16 +21,21 @@ import (
 	"bufio"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	. "github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 var ProviderConfigForTesting = ``
@@ -329,6 +334,12 @@ func init() {
 
 	// Reset mock server state machines before test suite starts
 	resetMockServerState()
+
+	// Seed known_hosts for the mock SSH server used by SDC host tests. The mock
+	// server generates a new ephemeral host key on every restart, which would
+	// otherwise cause "key mismatch" failures against a stale known_hosts entry
+	// (see client/sshClient.go, ECS02C-1204 known_hosts based host key validation).
+	seedSSHKnownHosts("127.0.0.1:2222")
 }
 
 // resetMockServerState calls the mock server's reset endpoint to clear all state machines.
@@ -346,6 +357,74 @@ func resetMockServerState() {
 	} else {
 		log.Printf("Warning: Mock server state reset returned status %d", resp.StatusCode)
 	}
+}
+
+// seedSSHKnownHosts captures the current host key presented by the mock SSH
+// server at addr and (re)writes a matching entry into the local known_hosts
+// file, replacing any stale entry for the same address. This keeps SDC host
+// unit tests working across mock server restarts without weakening the
+// provider's real host key validation.
+func seedSSHKnownHosts(addr string) {
+	conn, err := net.DialTimeout("tcp", addr, 2*time.Second)
+	if err != nil {
+		log.Printf("Warning: Could not reach mock SSH server at %s to seed known_hosts: %v", addr, err)
+		return
+	}
+	defer conn.Close()
+
+	var hostKey ssh.PublicKey
+	sshConfig := &ssh.ClientConfig{
+		User: "known-hosts-probe",
+		Auth: []ssh.AuthMethod{ssh.Password("known-hosts-probe")},
+		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			hostKey = key
+			return nil
+		},
+		Timeout: 2 * time.Second,
+	}
+	// Authentication is expected to fail; we only need the host key, which is
+	// captured during the handshake before authentication is attempted.
+	if sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, sshConfig); err == nil {
+		_ = ssh.NewClient(sshConn, chans, reqs).Close()
+	}
+	if hostKey == nil {
+		log.Printf("Warning: Could not capture host key from %s to seed known_hosts", addr)
+		return
+	}
+
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		log.Printf("Warning: Could not resolve home directory to seed known_hosts: %v", err)
+		return
+	}
+	sshDir := filepath.Join(homeDir, ".ssh")
+	if err := os.MkdirAll(sshDir, 0700); err != nil {
+		log.Printf("Warning: Could not create .ssh directory to seed known_hosts: %v", err)
+		return
+	}
+	knownHostsPath := filepath.Join(sshDir, "known_hosts")
+
+	existing, _ := os.ReadFile(knownHostsPath)
+	var kept []string
+	for _, line := range strings.Split(string(existing), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		// Drop any stale entry for this address (hashed or plain), it will be
+		// replaced with the current host key below.
+		if strings.Contains(trimmed, addr) {
+			continue
+		}
+		kept = append(kept, trimmed)
+	}
+	kept = append(kept, knownhosts.Line([]string{addr}, hostKey))
+
+	if err := os.WriteFile(knownHostsPath, []byte(strings.Join(kept, "\n")+"\n"), 0600); err != nil {
+		log.Printf("Warning: Could not write known_hosts: %v", err)
+		return
+	}
+	log.Printf("Seeded known_hosts entry for mock SSH server at %s", addr)
 }
 
 var (
