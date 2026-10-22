@@ -198,6 +198,7 @@ func (r *faultSetResource) Update(ctx context.Context, req resource.UpdateReques
 			resp.Diagnostics.AddError(
 				"Error while updating name of fault set", err.Error(),
 			)
+			return
 		}
 	}
 	response, err := r.system.GetFaultSetByID(state.ID.ValueString())
