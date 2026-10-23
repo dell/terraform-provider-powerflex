@@ -13,6 +13,30 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 -->
+# v1.9.1 (October 2026)
+
+## Release Summary
+
+This patch release addresses critical defects discovered in the v1.9.0 Gen2 (5.x) release, including import failures, payload errors, and crash conditions, along with a security dependency update.
+
+## Bug Fixes
+
+* Fixed Gen2 storage pool datasource returning 404 when queried via SpSds relationship (issue #68).
+* Fixed Gen2 API path inconsistency where some endpoints used `Type::{id}` instead of `Type/{id}` (issue #69).
+* Fixed PMEM media type not accepted as a valid enum value for device and device group resources (issue #70).
+* Fixed Gen2 storage pool creation payload — removed unsupported fields and added required `gen`, `numDataSlices`, `numProtectionSlices`, `physicalSizeGB`/`useAllAvailableCapacity`, and `deviceGroupId` fields.
+* Fixed `physical_size_gb` and `use_all_available_capacity` attributes remaining Unknown after apply, breaking all storage pool creation (Gen1 and Gen2).
+* Fixed FaultSet resource rename operation missing a return statement, causing the update to proceed without applying the change.
+* Fixed mock server state-machine bugs in SDC volume mapping and template clone operations.
+* Fixed storage pool import with empty ID surfacing a confusing framework error instead of a clear validation message.
+* Fixed Gen2 device Update() crashing on rename when created via `storage_node_id` due to unconditional SDS lookup.
+* Fixed empty-ID import guard missing across 18 resources (device, fault_set, device_group_v2, storage_node_v2, system, snapshot_policy, sds, sdc_volumes_mapping, sdc_host, resource_group, resource_credential, replication_pair, replication_consistency_group, protection_domain, peer_system, nvme_target, nvme_host, cluster), and fixed `package_resource.go` no-op import.
+
+## Security
+
+* Upgraded `golang.org/x/crypto` from v0.57.0 to v0.58.0 to address Black Duck reported vulnerabilities.
+* Upgraded transitive dependencies: `golang.org/x/net` (v0.59.0→v0.60.0), `golang.org/x/sync` (v0.23.0→v0.24.0), `golang.org/x/sys` (v0.48.0→v0.49.0), `golang.org/x/text` (v0.42.0→v0.43.0), `golang.org/x/tools` (v0.49.0→v0.51.0).
+
 # v1.9.0 (September 2026)
 
 ## Release Summary
