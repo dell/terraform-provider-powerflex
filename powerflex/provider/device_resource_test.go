@@ -77,6 +77,61 @@ func TestAccResourceDeviceWithSPID(t *testing.T) {
 		}})
 }
 
+// Gen2 (5.x) device lifecycle via storage_node_id: create, then update in place.
+// sds_id/sds_name are intentionally unset; Update must not attempt an SDS lookup.
+func TestAccResourceDeviceGen2StorageNode(t *testing.T) {
+	var gen2Device = createStoragePool + `
+	resource "powerflex_device" "device-test" {
+		device_path = "/dev/sdc"
+		storage_pool_id = resource.powerflex_storage_pool.pre-req1.id
+		storage_node_id = "tfacc_storage_node_id"
+		media_type = "HDD"
+	 }
+`
+	var gen2DeviceRenamed = createStoragePool + `
+	resource "powerflex_device" "device-test" {
+		device_path = "/dev/sdc"
+		storage_pool_id = resource.powerflex_storage_pool.pre-req1.id
+		storage_node_id = "tfacc_storage_node_id"
+		media_type = "HDD"
+		name = "terraform-device-renamed"
+	 }
+`
+	var gen2DeviceChangedNode = createStoragePool + `
+	resource "powerflex_device" "device-test" {
+		device_path = "/dev/sdc"
+		storage_pool_id = resource.powerflex_storage_pool.pre-req1.id
+		storage_node_id = "tfacc_other_storage_node_id"
+		media_type = "HDD"
+		name = "terraform-device-renamed"
+	 }
+`
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		PreCheck:                 func() { testAccPreCheck(t) },
+		Steps: []resource.TestStep{
+			{
+				Config: ProviderConfigForTesting + gen2Device,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("powerflex_device.device-test", "device_path", "/dev/sdc"),
+					resource.TestCheckResourceAttr("powerflex_device.device-test", "storage_node_id", "tfacc_storage_node_id"),
+					resource.TestCheckResourceAttr("powerflex_device.device-test", "media_type", "HDD"),
+				),
+			},
+			{
+				Config: ProviderConfigForTesting + gen2DeviceRenamed,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("powerflex_device.device-test", "name", "terraform-device-renamed"),
+					resource.TestCheckResourceAttr("powerflex_device.device-test", "storage_node_id", "tfacc_storage_node_id"),
+				),
+			},
+			{
+				Config:      ProviderConfigForTesting + gen2DeviceChangedNode,
+				ExpectError: regexp.MustCompile(`Storage Node ID cannot be updated`),
+			},
+		}})
+}
+
 func TestAccResourceDeviceWithSPName(t *testing.T) {
 	var AddDeviceWithSPName = createSDSForTest + createStoragePool + `
 	resource "powerflex_device" "device-test" {

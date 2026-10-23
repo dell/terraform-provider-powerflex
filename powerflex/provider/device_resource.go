@@ -260,7 +260,7 @@ func (r *deviceResource) ValidateConfig(ctx context.Context, req resource.Valida
 	// Exactly one identity source (Gen1 SDS or Gen2 Storage Node) must be provided.
 	if !sdsSet && !nodeSet {
 		resp.Diagnostics.AddError(
-			"Missing Required Attribute",
+			"Invalid Attribute Combination",
 			"One of sds_id, sds_name (Gen1) or storage_node_id (Gen2) must be specified.",
 		)
 	}
@@ -446,15 +446,36 @@ func (r *deviceResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 
-	diags = r.getSdsID(&plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
+	// Gen2 devices are identified by storage_node_id; sds_id/sds_name are unset,
+	// so resolving an SDS here would fail with "Couldn't find SDS".
+	isGen2 := isKnownNonEmpty(plan.StorageNodeID) || isKnownNonEmpty(state.StorageNodeID)
+	if !isGen2 {
+		diags = r.getSdsID(&plan)
+		resp.Diagnostics.Append(diags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 
 	spInstance, diags = r.getStoragePoolID(&plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The device API does not return storage node / device group, so state may be
+	// null (e.g. after import); only reject an actual change from a known value.
+	if isKnownNonEmpty(state.StorageNodeID) && !plan.StorageNodeID.IsUnknown() && plan.StorageNodeID.ValueString() != state.StorageNodeID.ValueString() {
+		resp.Diagnostics.AddError(
+			"Storage Node ID cannot be updated",
+			"Storage Node ID cannot be updated")
+		return
+	}
+
+	if isKnownNonEmpty(state.DeviceGroupID) && !plan.DeviceGroupID.IsUnknown() && plan.DeviceGroupID.ValueString() != state.DeviceGroupID.ValueString() {
+		resp.Diagnostics.AddError(
+			"Device Group ID cannot be updated",
+			"Device Group ID cannot be updated")
 		return
 	}
 
@@ -602,6 +623,10 @@ func (r *deviceResource) ImportState(ctx context.Context, req resource.ImportSta
 	}
 	// Retrieve import ID and save to id attribute
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+func isKnownNonEmpty(v types.String) bool {
+	return !v.IsNull() && !v.IsUnknown() && v.ValueString() != ""
 }
 
 // getSdsID populates the SDS ID in the plan
