@@ -159,6 +159,16 @@ func AddCertificate(ctx context.Context, client *goscaleio.Client, plan models.P
 	var destination models.PrimaryMdmInfo
 	plan.DestinationPrimaryMdmInfo.As(ctx, &destination, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})
 	plan.SourcePrimaryMdmInfo.As(ctx, &source, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})
+	for name, v := range map[string]string{
+		"source_primary_mdm_information.ip":                 source.IP,
+		"source_primary_mdm_information.management_ip":      source.ManagementIP,
+		"destination_primary_mdm_information.ip":            destination.IP,
+		"destination_primary_mdm_information.management_ip": destination.ManagementIP,
+	} {
+		if err := sshClient.ValidateHost(name, v); err != nil {
+			return err
+		}
+	}
 	// Create the destination ssh client
 	destProv, createSSHClientDestErr := sshClient.NewSSHProvisioner(sshClient.SSHProvisionerConfig{
 		Port:     destination.Port,

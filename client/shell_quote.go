@@ -18,12 +18,15 @@ package client
 
 import (
 	"fmt"
+	"net"
 	"regexp"
 	"strings"
 )
 
 // shellWord matches one (possibly ShellQuote-quoted) shell word, used for log redaction.
 const shellWord = `(?:'[^']*'|\\.|[^\s'\\])+`
+
+var hostnameRegex = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$`)
 
 var winSafeArgRegex = regexp.MustCompile(`^[A-Za-z0-9 _.,:+()\\/-]+$`)
 
@@ -36,6 +39,15 @@ func ShellQuote(s string) string {
 func ValidateWinArg(name, s string) error {
 	if !winSafeArgRegex.MatchString(s) {
 		return fmt.Errorf("invalid value for %s: contains unsupported characters", name)
+	}
+	return nil
+}
+
+// ValidateHost rejects anything that is not an IP address or an RFC 1123 hostname.
+// Needed because remote tools such as scli pass these values on to a shell themselves, which quoting cannot prevent.
+func ValidateHost(name, s string) error {
+	if net.ParseIP(s) == nil && !(len(s) <= 253 && hostnameRegex.MatchString(s)) {
+		return fmt.Errorf("invalid value for %s: must be an IP address or hostname", name)
 	}
 	return nil
 }

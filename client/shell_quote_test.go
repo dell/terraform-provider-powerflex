@@ -81,3 +81,16 @@ func sprintfMarker(tpl, marker string) string {
 	}
 	return tpl
 }
+
+func TestValidateHost(t *testing.T) {
+	for _, ok := range []string{"10.247.38.90", "::1", "mdm-1.example.com", "host"} {
+		if err := ValidateHost("x", ok); err != nil {
+			t.Errorf("%q should be valid: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "10.0.0.1; id", "a b", "$(id)", "`id`", "a|b", "a\nb", "-x;", "a_b'"} {
+		if err := ValidateHost("x", bad); err == nil {
+			t.Errorf("%q should be rejected", bad)
+		}
+	}
+}
