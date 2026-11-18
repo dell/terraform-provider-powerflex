@@ -113,7 +113,7 @@ func (r *SdcHostResource) CreateUbuntu(ctx context.Context, plan models.SdcHostM
 		return plan, respDiagnostics
 	}
 	// run siob extract
-	op, err := sshP.RunWithDir(dir, fmt.Sprintf("./%s %s", pkg.SiobExtract, pkg.Siob))
+	op, err := sshP.RunWithDir(dir, fmt.Sprintf("%s %s", client.ShellQuote("./"+pkg.SiobExtract), client.ShellQuote(pkg.Siob)))
 	if err != nil {
 		respDiagnostics.AddError(
 			"Error extracting siob file",
@@ -133,7 +133,7 @@ func (r *SdcHostResource) CreateUbuntu(ctx context.Context, plan models.SdcHostM
 	// install sw
 	// the software name is same as siob file, but with .deb extension instead of .siob
 	debName := strings.ReplaceAll(pkg.Siob, ".siob", ".deb")
-	op, err = sshP.RunWithDir(dir, fmt.Sprintf("MDM_IP=%s dpkg -i %s", strings.Join(mdmIPs, ","), debName))
+	op, err = sshP.RunWithDir(dir, fmt.Sprintf("MDM_IP=%s dpkg -i %s", client.ShellQuote(strings.Join(mdmIPs, ",")), client.ShellQuote(debName)))
 	if err != nil {
 		respDiagnostics.AddError(
 			"Error installing sdc package",
@@ -206,7 +206,7 @@ func (r *SdcHostResource) DeleteUbuntu(ctx context.Context, state models.SdcHost
 
 	// remove sdc package
 	tflog.Info(ctx, "Removing installed sdc package")
-	op, err = sshP.Run(fmt.Sprintf("dpkg -P %s", sdcPkg))
+	op, err = sshP.Run(fmt.Sprintf("dpkg -P %s", client.ShellQuote(sdcPkg)))
 	if err != nil {
 		respDiagnostics.AddError(
 			"Error uninstalling package",

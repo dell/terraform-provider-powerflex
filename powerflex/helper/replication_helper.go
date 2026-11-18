@@ -199,19 +199,19 @@ func AddCertificate(ctx context.Context, client *goscaleio.Client, plan models.P
 	}
 
 	// 2. Login to mdm
-	_, loginErr := destProv.Run(`scli --login --management_system_ip ` + destination.ManagementIP + ` --username ` + destination.ManagementUsername + ` --password ` + *destination.ManagementPassword)
+	_, loginErr := destProv.Run(`scli --login --management_system_ip ` + sshClient.ShellQuote(destination.ManagementIP) + ` --username ` + sshClient.ShellQuote(destination.ManagementUsername) + ` --password ` + sshClient.ShellQuote(*destination.ManagementPassword))
 	if loginErr != nil {
 		return fmt.Errorf("Unable to login: %s", loginErr.Error())
 	}
 
 	// 3. Extract root cert
-	_, extractRootCertErr := destProv.Run(`scli --extract_root_ca --certificate_file ` + destination.ManagementIP + `_root.pem`)
+	_, extractRootCertErr := destProv.Run(`scli --extract_root_ca --certificate_file ` + sshClient.ShellQuote(destination.ManagementIP+`_root.pem`))
 	if extractRootCertErr != nil {
 		return fmt.Errorf("Unable to extract root certificate: %s", extractRootCertErr.Error())
 	}
 
 	// 4. Copy destination cert to source mdm Example: curl --insecure --user user:pass -T ip_root.pem sftp://ip/root/ip_root.pem
-	_, scpRootCertErr := destProv.Run(`curl --insecure --user ` + source.Username + `:` + *source.Password + ` -T ` + destination.ManagementIP + `_root.pem sftp://` + source.IP + `/root/` + destination.ManagementIP + `_root.pem`)
+	_, scpRootCertErr := destProv.Run(`curl --insecure --user ` + sshClient.ShellQuote(source.Username+`:`+*source.Password) + ` -T ` + sshClient.ShellQuote(destination.ManagementIP+`_root.pem`) + ` ` + sshClient.ShellQuote(`sftp://`+source.IP+`/root/`+destination.ManagementIP+`_root.pem`))
 	if scpRootCertErr != nil {
 		return fmt.Errorf("Unable to copy from certificate from source to destination: %s", scpRootCertErr.Error())
 	}
@@ -227,12 +227,12 @@ func AddCertificate(ctx context.Context, client *goscaleio.Client, plan models.P
 		return addLocalCertSourceErr
 	}
 	// 2. Login to mdm
-	_, loginSourceErr := sourceProv.Run(`scli --login --management_system_ip ` + source.ManagementIP + ` --username ` + source.ManagementUsername + ` --password ` + *source.ManagementPassword)
+	_, loginSourceErr := sourceProv.Run(`scli --login --management_system_ip ` + sshClient.ShellQuote(source.ManagementIP) + ` --username ` + sshClient.ShellQuote(source.ManagementUsername) + ` --password ` + sshClient.ShellQuote(*source.ManagementPassword))
 	if loginSourceErr != nil {
 		return fmt.Errorf("Unable to login: %s", loginSourceErr.Error())
 	}
 	// 3. Add the cert of the destination as a trusted cert
-	_, addTrustedCertErr := sourceProv.Run(`scli --add_trusted_ca --certificate_file ` + destination.ManagementIP + `_root.pem --comment "Adding Peer Mdm ` + destination.ManagementIP + `_root.pem"`)
+	_, addTrustedCertErr := sourceProv.Run(`scli --add_trusted_ca --certificate_file ` + sshClient.ShellQuote(destination.ManagementIP+`_root.pem`) + ` --comment ` + sshClient.ShellQuote(`Adding Peer Mdm `+destination.ManagementIP+`_root.pem`))
 
 	// If the error state is equal to 7 that means the certificate is already trusted
 	// In this case we skip the error and just continue

@@ -139,9 +139,11 @@ func (p *SSHProvisioner) Close() error {
 // Run runs ssh command
 func (p *SSHProvisioner) Run(cmd string) (string, error) {
 	// Sanitize the command for possible passwords in the logs
-	re := regexp.MustCompile(`--password\s+\S+`)
+	re := regexp.MustCompile(`--password\s+` + shellWord)
+	reUser := regexp.MustCompile(`--user\s+` + shellWord)
 	reNext := regexp.MustCompile(`:(\S+)`)
 	sanitizedOutput := re.ReplaceAllString(cmd, "--password ****")
+	sanitizedOutput = reUser.ReplaceAllString(sanitizedOutput, "--user ****")
 	sanitizedOutput = reNext.ReplaceAllString(sanitizedOutput, ":***")
 	p.logger.Printf("Running command: %s", sanitizedOutput)
 
@@ -159,7 +161,7 @@ func (p *SSHProvisioner) Run(cmd string) (string, error) {
 
 // RunWithDir runs ssh command with directory
 func (p *SSHProvisioner) RunWithDir(dir, cmd string) (string, error) {
-	return p.Run(fmt.Sprintf("cd %s && %s", dir, cmd))
+	return p.Run(fmt.Sprintf("cd %s && %s", ShellQuote(dir), cmd))
 }
 
 // RebootUnix reboots host
@@ -206,7 +208,7 @@ func GetLinesUnix(op string) []string {
 
 // UntarUnix untars Unix file using the tar utility
 func (p *SSHProvisioner) UntarUnix(filename, dir string) ([]string, error) {
-	op, err := p.Run(fmt.Sprintf("cd %s && tar -xvf %s", dir, filename))
+	op, err := p.Run(fmt.Sprintf("cd %s && tar -xvf %s", ShellQuote(dir), ShellQuote(filename)))
 	if err != nil {
 		return nil, fmt.Errorf("failed to untar file: %w: %s", err, op)
 	}
@@ -217,7 +219,7 @@ func (p *SSHProvisioner) UntarUnix(filename, dir string) ([]string, error) {
 
 // ListDirUnix lists files in specified directory using the ls utility
 func (p *SSHProvisioner) ListDirUnix(dir string, logOp bool) ([]string, error) {
-	op, err := p.Run(fmt.Sprintf("ls %s", dir))
+	op, err := p.Run(fmt.Sprintf("ls %s", ShellQuote(dir)))
 	if err != nil {
 		return nil, fmt.Errorf("failed to run list directory command: %w: %s", err, op)
 	}

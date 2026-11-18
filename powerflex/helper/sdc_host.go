@@ -236,7 +236,7 @@ func (r *SdcHostResource) UpdateLinuxMdms(ctx context.Context, plan models.SdcHo
 		splitMdms := strings.Split(mdm, ",")
 		if strings.Contains(qMdms, splitMdms[0]) {
 			tflog.Info(ctx, "Updating MDMS: "+mdm)
-			_, err := sshP.RunWithDir(plan.LinuxDrvCfg.ValueString(), fmt.Sprintf("./drv_cfg --mod_mdm_ip --ip=%s --new_mdm_ip=%s", splitMdms[0], mdm))
+			_, err := sshP.RunWithDir(plan.LinuxDrvCfg.ValueString(), fmt.Sprintf("./drv_cfg --mod_mdm_ip --ip=%s --new_mdm_ip=%s", client.ShellQuote(splitMdms[0]), client.ShellQuote(mdm)))
 			if err != nil {
 				respDiagnostics.AddError(
 					"Error updating mdms: "+mdm,
@@ -248,7 +248,7 @@ func (r *SdcHostResource) UpdateLinuxMdms(ctx context.Context, plan models.SdcHo
 			// Add new MDMs to the sdc
 		} else {
 			tflog.Info(ctx, "Adding MDMS: "+mdm)
-			_, err := sshP.RunWithDir(plan.LinuxDrvCfg.ValueString(), fmt.Sprintf("./drv_cfg --add_mdm --ip=%s", mdm))
+			_, err := sshP.RunWithDir(plan.LinuxDrvCfg.ValueString(), fmt.Sprintf("./drv_cfg --add_mdm --ip=%s", client.ShellQuote(mdm)))
 			if err != nil {
 				respDiagnostics.AddError(
 					"Error adding mdms?: "+mdm,
@@ -263,7 +263,7 @@ func (r *SdcHostResource) UpdateLinuxMdms(ctx context.Context, plan models.SdcHo
 	// Check to see if all mdms were set properly by the drv_cfg command
 	for _, mdm := range mdms {
 		splitMdms := strings.Split(mdm, ",")
-		qMdmsAfter, qErrAfter := sshP.RunWithDir(plan.LinuxDrvCfg.ValueString(), "./drv_cfg --query_mdms | grep "+splitMdms[0])
+		qMdmsAfter, qErrAfter := sshP.RunWithDir(plan.LinuxDrvCfg.ValueString(), "./drv_cfg --query_mdms | grep -F -- "+client.ShellQuote(splitMdms[0]))
 		if qErrAfter != nil {
 			respDiagnostics.AddError(
 				"Error validating mdms",

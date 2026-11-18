@@ -129,7 +129,7 @@ type VibInstallCommand struct {
 
 // SoftwareInstall - installs software on the esxi host
 func (e *EsxCli) SoftwareInstall(vib VibInstallCommand) (string, error) {
-	command := fmt.Sprintf("esxcli software vib install -d %s", vib.ZipFile)
+	command := fmt.Sprintf("esxcli software vib install -d %s", ShellQuote(vib.ZipFile))
 	if !vib.SigCheck {
 		command = fmt.Sprintf("%s --no-sig-check", command)
 	}
@@ -144,10 +144,10 @@ func (e *EsxCli) SetModuleParameters(module string, params map[string]string) (s
 	}
 	sparams := strings.Join(lparams, " ")
 
-	return e.client.Run(fmt.Sprintf(`esxcli system module parameters set -m %s -p "%s"`, module, sparams))
+	return e.client.Run(fmt.Sprintf("esxcli system module parameters set -m %s -p %s", ShellQuote(module), ShellQuote(sparams)))
 }
 
 // SoftwareRmv - removes software on the esxi host
 func (e *EsxCli) SoftwareRmv(name string) (string, error) {
-	return e.client.Run(fmt.Sprintf("esxcli software vib remove -n %s", name))
+	return e.client.Run(fmt.Sprintf("esxcli software vib remove -n %s", ShellQuote(name)))
 }
