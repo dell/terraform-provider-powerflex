@@ -94,6 +94,21 @@ func (r *SdcHostResource) GetMdmIps(ctx context.Context, plan models.SdcHostMode
 	return ips, nil
 }
 
+// validateMdmIPs checks that every user supplied MDM entry (comma or plus separated) is an IP address or hostname
+func validateMdmIPs(mdms []string) error {
+	for _, mdm := range mdms {
+		for _, ip := range strings.FieldsFunc(mdm, func(c rune) bool { return c == ',' || c == '+' }) {
+			if err := client.ValidateHost("clusters_mdm_ips", ip); err != nil {
+				return err
+			}
+		}
+		if strings.Trim(mdm, ",+") != mdm || strings.Contains(mdm, ",,") || mdm == "" {
+			return fmt.Errorf("invalid value for clusters_mdm_ips: %q", mdm)
+		}
+	}
+	return nil
+}
+
 // GetMdmIPList - get mdm ips from PowerFlex
 func GetMdmIPList(mdmDetails *goscaleio_types.MdmCluster) ([]string, error) {
 
@@ -229,6 +244,10 @@ func (r *SdcHostResource) UpdateLinuxMdms(ctx context.Context, plan models.SdcHo
 	var mdms []string
 	respDiagnostics = append(respDiagnostics, plan.MdmIPs.ElementsAs(ctx, &mdms, true)...)
 	if respDiagnostics.HasError() {
+		return respDiagnostics
+	}
+	if err := validateMdmIPs(mdms); err != nil {
+		respDiagnostics.AddError("Invalid input", err.Error())
 		return respDiagnostics
 	}
 	// If they already exist, attempt to update them othewise add them

@@ -134,10 +134,17 @@ func (r *SdcHostResource) CreateEsxi(ctx context.Context, plan models.SdcHostMod
 	return respDiagnostics
 }
 
+var esxiGUIDRegex = regexp.MustCompile(`^[0-9A-Fa-f-]{1,64}$`)
+
 // updateMdms - function to update MDMs
 func (r *SdcHostResource) updateMdms(ctx context.Context, plan models.SdcHostModel, esxiInput models.SdcHostEsxiModel, esxi *client.EsxCli, sshP *client.SSHProvisioner) diag.Diagnostics {
 	tflog.Info(ctx, "Setting scini module parameters")
 	var respDiagnostics diag.Diagnostics
+
+	if guid := esxiInput.GUID.ValueString(); guid != "" && !esxiGUIDRegex.MatchString(guid) {
+		respDiagnostics.AddError("Invalid input", "invalid value for esxi.guid: must be a hexadecimal GUID")
+		return respDiagnostics
+	}
 
 	mdmIPs, dgs := r.GetMdmIps(ctx, plan)
 
@@ -150,6 +157,10 @@ func (r *SdcHostResource) updateMdms(ctx context.Context, plan models.SdcHostMod
 	if !plan.MdmIPs.IsUnknown() && len(plan.MdmIPs.Elements()) > 0 {
 		var mdms []string
 		respDiagnostics = append(respDiagnostics, plan.MdmIPs.ElementsAs(ctx, &mdms, true)...)
+		if err := validateMdmIPs(mdms); err != nil {
+			respDiagnostics.AddError("Invalid input", err.Error())
+			return respDiagnostics
+		}
 		params := map[string]string{
 			"IoctlIniGuidStr": esxiInput.GUID.ValueString(),
 			// for multi cluster this is a comma seperated list with a `+` inbetween clusters
