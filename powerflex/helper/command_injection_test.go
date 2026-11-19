@@ -57,8 +57,12 @@ name=$(basename "$0")
 { printf '%s' "$name"; for a in "$@"; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE_LOG"
 case "$name" in
 scli)
+  # Like the real scli: prompt for the password when --password is not given.
+  case " $* " in *" --login "*) case " $* " in *" --password "*) ;; *) printf 'Enter user password: '; IFS= read -r pw; printf 'scli-password [%s]\n' "$pw" >> "$FAKE_LOG" ;; esac ;; esac
   # Mimic the real scli, which passes --management_system_ip to a shell itself (seen on 4.8.0.1).
   while [ $# -gt 0 ]; do [ "$1" = "--management_system_ip" ] && sh -c "true $2"; shift; done ;;
+curl)
+  case " $* " in *" -K - "*) printf 'curl-config [%s]\n' "$(cat)" >> "$FAKE_LOG" ;; esac ;;
 rpm) [ "$1" = "-qa" ] && printf '%s\n' "$FAKE_PKG" ;;
 dpkg) [ "$1" = "-l" ] && printf '%s\n' "$FAKE_PKG" ;;
 esac
@@ -134,7 +138,13 @@ func (f *fakeSSH) serve(c net.Conn, cfg *ssh.ServerConfig) {
 		}
 		go func() {
 			defer ch.Close()
+			pty := false
 			for req := range creqs {
+				if req.Type == "pty-req" {
+					pty = true
+					_ = req.Reply(true, nil)
+					continue
+				}
 				if req.Type != "exec" {
 					_ = req.Reply(false, nil)
 					continue
@@ -144,8 +154,26 @@ func (f *fakeSSH) serve(c net.Conn, cfg *ssh.ServerConfig) {
 				_ = req.Reply(true, nil)
 				cmd := exec.Command("sh", "-c", p.Command)
 				cmd.Dir, cmd.Env = f.root, f.env
-				out, runErr := cmd.CombinedOutput()
-				_, _ = ch.Write(out)
+				cmd.Stdout, cmd.Stderr = ch, ch
+				stdin, _ := cmd.StdinPipe()
+				if err := cmd.Start(); err != nil {
+					return
+				}
+				go func() {
+					// A terminal turns the typed Enter (\r) into \n, as the real pty does.
+					buf := make([]byte, 1024)
+					for {
+						n, rErr := ch.Read(buf)
+						if pty {
+							copy(buf[:n], strings.ReplaceAll(string(buf[:n]), "\r", "\n"))
+						}
+						if _, wErr := stdin.Write(buf[:n]); wErr != nil || rErr != nil {
+							stdin.Close()
+							return
+						}
+					}
+				}()
+				runErr := cmd.Wait()
 				status := uint32(0)
 				if ee, ok := runErr.(*exec.ExitError); ok {
 					status = uint32(ee.ExitCode())
@@ -210,8 +238,8 @@ func TestAddCertificateCommandInjection(t *testing.T) {
 	f := newFakeSSH(t)
 	ctx := context.Background()
 
-	// Hosts are validated: payloads are rejected before any SSH connection or scli call.
-	for _, field := range []string{"management_ip"} {
+	// Hosts and user names are validated: payloads are rejected before any SSH connection or scli call.
+	for _, field := range []string{"management_ip", "ip", "management_username", "ssh_username"} {
 		for _, side := range []string{"destination", "source"} {
 			for _, payload := range f.payloads() {
 				plan := models.PeerMdmResourceModel{DestinationPrimaryMdmInfo: f.mdmObject(nil), SourcePrimaryMdmInfo: f.mdmObject(nil)}
@@ -232,34 +260,50 @@ func TestAddCertificateCommandInjection(t *testing.T) {
 		}
 	}
 
-	// Credentials are free text: they must reach scli/curl as one literal argument.
-	for _, field := range []string{"management_username", "management_password", "ssh_password"} {
+	// Passwords are free text: they must be passed literally and never appear on a command line.
+	for _, field := range []string{"management_password", "ssh_password"} {
 		for _, payload := range f.payloads() {
 			plan := models.PeerMdmResourceModel{DestinationPrimaryMdmInfo: f.mdmObject(mdmInfo{field: payload}), SourcePrimaryMdmInfo: f.mdmObject(mdmInfo{field: payload})}
-			if err := AddCertificate(ctx, nil, plan); err != nil {
-				t.Errorf("%s %q: unexpected error %v", field, payload, err)
-			}
+			err := AddCertificate(ctx, nil, plan)
 			f.assertNoInjection(t, payload)
 			c := f.calls()
-			want := "[" + payload + "]"
+			if field == "management_password" && strings.Contains(payload, "\n") {
+				if err == nil || !strings.Contains(err.Error(), "control characters") {
+					t.Errorf("%s %q: expected control character error, got %v", field, payload, err)
+				}
+				continue
+			}
+			if err != nil {
+				t.Errorf("%s %q: unexpected error %v", field, payload, err)
+			}
+			want := "scli-password [" + payload + "]"
 			if field == "ssh_password" {
-				want = "[root:" + payload + "]"
+				want = "curl-config [user = " + client.CurlConfigQuote("root:"+payload) + "]"
 			}
 			if !strings.Contains(c, want) {
-				t.Errorf("%s %q: value not passed as a single argument:\n%s", field, payload, c)
+				t.Errorf("%s %q: password not passed literally, want %q in:\n%s", field, payload, want, c)
+			}
+			for _, line := range strings.Split(c, "\n") {
+				if strings.HasPrefix(line, "scli [") || strings.HasPrefix(line, "curl [") {
+					if strings.Contains(line, f.marker) || strings.Contains(line, "[--password]") || strings.Contains(line, "[--user]") {
+						t.Errorf("%s %q: password on command line: %s", field, payload, line)
+					}
+				}
 			}
 		}
 	}
 
-	// Happy path: expected scli/curl sequence with valid input.
+	// Happy path: expected scli/curl sequence with valid input, and no password in any argument.
 	if err := AddCertificate(ctx, nil, models.PeerMdmResourceModel{DestinationPrimaryMdmInfo: f.mdmObject(mdmInfo{"management_ip": "10.0.0.2"}), SourcePrimaryMdmInfo: f.mdmObject(nil)}); err != nil {
 		t.Fatal(err)
 	}
 	c := f.calls()
 	for _, want := range []string{
-		"scli [--login] [--management_system_ip] [10.0.0.2] [--username] [admin] [--password] [Password123!]",
+		"scli [--login] [--management_system_ip] [10.0.0.2] [--username] [admin]\n",
+		"scli-password [Password123!]",
 		"scli [--extract_root_ca] [--certificate_file] [10.0.0.2_root.pem]",
-		"curl [--insecure] [--user] [root:pw] [-T] [10.0.0.2_root.pem] [sftp://" + f.host + "/root/10.0.0.2_root.pem]",
+		"curl [--insecure] [-K] [-] [-T] [10.0.0.2_root.pem] [sftp://" + f.host + "/root/10.0.0.2_root.pem]",
+		`curl-config [user = "root:pw"]`,
 		"scli [--add_trusted_ca] [--certificate_file] [10.0.0.2_root.pem] [--comment] [Adding Peer Mdm 10.0.0.2_root.pem]",
 	} {
 		if !strings.Contains(c, want) {

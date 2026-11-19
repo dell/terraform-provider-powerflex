@@ -16,7 +16,11 @@ limitations under the License.
 
 package helper
 
-import "testing"
+import (
+	"testing"
+
+	"terraform-provider-powerflex/client"
+)
 
 func TestValidateMdmIPs(t *testing.T) {
 	for _, ok := range [][]string{nil, {"10.247.27.75,10.247.27.76"}, {"10.247.27.75,10.247.27.76", "10.247.27.61"}, {"10.0.0.1+10.0.0.2"}} {
@@ -31,14 +35,14 @@ func TestValidateMdmIPs(t *testing.T) {
 	}
 }
 
-func TestEsxiGUIDRegex(t *testing.T) {
+func TestEsxiGUIDValidation(t *testing.T) {
 	for _, ok := range []string{"6dd3c3b4-1c2f-4e7f-9a51-0f4f2b2a8c11", "ABCDEF0123456789"} {
-		if !esxiGUIDRegex.MatchString(ok) {
+		if client.ValidateGUID("esxi.guid", ok) != nil {
 			t.Errorf("%q should be valid", ok)
 		}
 	}
 	for _, bad := range []string{"abc IoctlMdmIPStr=1.2.3.4", `abc"; id; echo "`, "abc'", "g00d", "abc\n"} {
-		if esxiGUIDRegex.MatchString(bad) {
+		if client.ValidateGUID("esxi.guid", bad) == nil {
 			t.Errorf("%q should be rejected", bad)
 		}
 	}

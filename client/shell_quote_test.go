@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -91,6 +92,74 @@ func TestValidateHost(t *testing.T) {
 	for _, bad := range []string{"", "10.0.0.1; id", "a b", "$(id)", "`id`", "a|b", "a\nb", "-x;", "a_b'"} {
 		if err := ValidateHost("x", bad); err == nil {
 			t.Errorf("%q should be rejected", bad)
+		}
+	}
+}
+
+func TestValidateUsername(t *testing.T) {
+	for _, ok := range []string{"admin", "root", "svc.user_1", "user@corp.example.com", `CORP\admin`, "a-b"} {
+		if err := ValidateUsername("x", ok); err != nil {
+			t.Errorf("%q should be valid: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "-x", "a b", "a;id", "$(id)", "`id`", "a'b", `a"b`, "a\nb", "a|b"} {
+		if err := ValidateUsername("x", bad); err == nil {
+			t.Errorf("%q should be rejected", bad)
+		}
+	}
+}
+
+func TestValidateUnixPath(t *testing.T) {
+	for _, ok := range []string{"/opt/emc/scaleio/sdc/bin/", "/tmp", "/opt/my dir/x-1.2+3"} {
+		if err := ValidateUnixPath("x", ok); err != nil {
+			t.Errorf("%q should be valid: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "tmp", "/tmp/../etc", "/..", "/tmp; id", "/tmp/$(id)", "/tmp/`id`", "/tmp'x", "/tmp\nid", "/tmp|id"} {
+		if err := ValidateUnixPath("x", bad); err == nil {
+			t.Errorf("%q should be rejected", bad)
+		}
+	}
+}
+
+func TestValidateGUIDAndControlChars(t *testing.T) {
+	if ValidateGUID("x", "6dd3c3b4-1c2f-4e7f-9a51-0f4f2b2a8c11") != nil || ValidateGUID("x", "abc;id") == nil {
+		t.Error("ValidateGUID")
+	}
+	if ValidateNoControlChars("x", `P@ss w0rd!'"$()`) != nil {
+		t.Error("printable password rejected")
+	}
+	for _, bad := range []string{"a\nb", "a\rb", "a\x00b", "a\x7fb"} {
+		if ValidateNoControlChars("x", bad) == nil {
+			t.Errorf("%q should be rejected", bad)
+		}
+	}
+}
+
+func TestValidateHostList(t *testing.T) {
+	for _, ok := range []string{"10.0.0.1", "10.0.0.1,10.0.0.2", "10.0.0.1+10.0.0.2", "mdm1.example.com,10.0.0.2"} {
+		if err := ValidateHostList("x", ok); err != nil {
+			t.Errorf("%q should be valid: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", ",10.0.0.1", "10.0.0.1,", "10.0.0.1,,10.0.0.2", "10.0.0.1,+10.0.0.2", "10.0.0.1;id", "10.0.0.1,$(id)"} {
+		if err := ValidateHostList("x", bad); err == nil {
+			t.Errorf("%q should be rejected", bad)
+		}
+	}
+}
+
+func TestCurlConfigQuote(t *testing.T) {
+	if got := CurlConfigQuote("root:p\"a\\s\ns"); got != `"root:p\"a\\s\ns"` {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestSanitizeCommand(t *testing.T) {
+	got := sanitizeCommand(`scli --login --username 'admin' --password 'p w;d' && curl --user 'root:secret' -T f`)
+	for _, leak := range []string{"p w;d", "secret"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("secret %q leaked in %s", leak, got)
 		}
 	}
 }

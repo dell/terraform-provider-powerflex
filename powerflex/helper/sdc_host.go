@@ -97,13 +97,11 @@ func (r *SdcHostResource) GetMdmIps(ctx context.Context, plan models.SdcHostMode
 // validateMdmIPs checks that every user supplied MDM entry (comma or plus separated) is an IP address or hostname
 func validateMdmIPs(mdms []string) error {
 	for _, mdm := range mdms {
-		for _, ip := range strings.FieldsFunc(mdm, func(c rune) bool { return c == ',' || c == '+' }) {
-			if err := client.ValidateHost("clusters_mdm_ips", ip); err != nil {
-				return err
-			}
-		}
-		if strings.Trim(mdm, ",+") != mdm || strings.Contains(mdm, ",,") || mdm == "" {
+		if strings.ContainsAny(mdm, " \t") {
 			return fmt.Errorf("invalid value for clusters_mdm_ips: %q", mdm)
+		}
+		if err := client.ValidateHostList("clusters_mdm_ips", mdm); err != nil {
+			return err
 		}
 	}
 	return nil

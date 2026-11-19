@@ -30,6 +30,59 @@ var hostnameRegex = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-
 
 var winSafeArgRegex = regexp.MustCompile(`^[A-Za-z0-9 _.,:+()\\/-]+$`)
 
+var usernameRegex = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._@\\-]{0,127}$`)
+
+var unixPathRegex = regexp.MustCompile(`^/[A-Za-z0-9._/ +-]*$`)
+
+var guidRegex = regexp.MustCompile(`^[0-9A-Fa-f-]{1,64}$`)
+
+// ValidateUsername rejects anything but a conservative user name (letters, digits, '.', '_', '@', '-', '\').
+func ValidateUsername(name, s string) error {
+	if !usernameRegex.MatchString(s) {
+		return fmt.Errorf("invalid value for %s: must be a user name made of letters, digits, '.', '_', '@', '-' or '\\'", name)
+	}
+	return nil
+}
+
+// ValidateUnixPath rejects anything but an absolute path made of safe characters without '..' segments.
+func ValidateUnixPath(name, s string) error {
+	if !unixPathRegex.MatchString(s) || strings.Contains("/"+s+"/", "/../") {
+		return fmt.Errorf("invalid value for %s: must be an absolute path made of letters, digits, ' ', '.', '_', '+', '-' and '/' without '..'", name)
+	}
+	return nil
+}
+
+// ValidateGUID rejects anything but hex digits and '-'.
+func ValidateGUID(name, s string) error {
+	if !guidRegex.MatchString(s) {
+		return fmt.Errorf("invalid value for %s: must be a GUID made of hex digits and '-'", name)
+	}
+	return nil
+}
+
+// ValidateNoControlChars rejects values containing newlines or other control characters.
+func ValidateNoControlChars(name, s string) error {
+	if strings.IndexFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return fmt.Errorf("invalid value for %s: must not contain control characters", name)
+	}
+	return nil
+}
+
+// ValidateHostList validates a list of IP addresses or hostnames separated by ',' or '+'.
+func ValidateHostList(name, s string) error {
+	for _, h := range strings.Split(strings.ReplaceAll(s, "+", ","), ",") {
+		if err := ValidateHost(name, strings.TrimSpace(h)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// CurlConfigQuote quotes s as a double-quoted curl config file value.
+func CurlConfigQuote(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`, "\t", `\t`, "\v", `\v`).Replace(s) + `"`
+}
+
 // ShellQuote quotes s as a single POSIX shell word so no shell metacharacter in it is interpreted.
 func ShellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"

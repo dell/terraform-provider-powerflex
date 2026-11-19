@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024-2026 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@ import (
 	"terraform-provider-powerflex/powerflex/models"
 
 	"github.com/dell/goscaleio"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -223,6 +224,7 @@ func (r *sdcHostResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 						Optional: true,
 						Validators: []validator.String{
 							stringvalidator.LengthAtLeast(1),
+							unixPathValidator,
 						},
 					},
 				},
@@ -236,6 +238,7 @@ func (r *sdcHostResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 						Description:         "GUID of the SDC.",
 						MarkdownDescription: "GUID of the SDC.",
 						Required:            true,
+						Validators:          []validator.String{guidValidator},
 					},
 					"verify_vib_signature": schema.BoolAttribute{
 						Description:         "Whether to verify the VIB signature or not. Defaults to `true`.",
@@ -252,6 +255,7 @@ func (r *sdcHostResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString("/opt/emc/scaleio/sdc/bin/"),
+				Validators:          []validator.String{unixPathValidator},
 			},
 			"windows_drv_cfg": schema.StringAttribute{
 				Description:         "Path to the drv_cfg.exe for windows, defaults to C:\\Program Files\\EMC\\scaleio\\sdc\\bin\\",
@@ -259,6 +263,7 @@ func (r *sdcHostResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString("C:\\Program Files\\EMC\\scaleio\\sdc\\bin\\"),
+				Validators:          []validator.String{windowsPathValidator},
 			},
 			"package_path": schema.StringAttribute{
 				Description:         "Full path (on local machine) of the package to be installed on the SDC.",
@@ -276,6 +281,7 @@ func (r *sdcHostResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
+				Validators:  []validator.List{listvalidator.ValueStringsAre(hostListValidator)},
 				PlanModifiers: []planmodifier.List{
 					listplanmodifier.UseStateForUnknown(),
 				},

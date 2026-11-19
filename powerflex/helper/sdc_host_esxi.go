@@ -134,16 +134,16 @@ func (r *SdcHostResource) CreateEsxi(ctx context.Context, plan models.SdcHostMod
 	return respDiagnostics
 }
 
-var esxiGUIDRegex = regexp.MustCompile(`^[0-9A-Fa-f-]{1,64}$`)
-
 // updateMdms - function to update MDMs
 func (r *SdcHostResource) updateMdms(ctx context.Context, plan models.SdcHostModel, esxiInput models.SdcHostEsxiModel, esxi *client.EsxCli, sshP *client.SSHProvisioner) diag.Diagnostics {
 	tflog.Info(ctx, "Setting scini module parameters")
 	var respDiagnostics diag.Diagnostics
 
-	if guid := esxiInput.GUID.ValueString(); guid != "" && !esxiGUIDRegex.MatchString(guid) {
-		respDiagnostics.AddError("Invalid input", "invalid value for esxi.guid: must be a hexadecimal GUID")
-		return respDiagnostics
+	if guid := esxiInput.GUID.ValueString(); guid != "" {
+		if err := client.ValidateGUID("esxi.guid", guid); err != nil {
+			respDiagnostics.AddError("Invalid input", err.Error())
+			return respDiagnostics
+		}
 	}
 
 	mdmIPs, dgs := r.GetMdmIps(ctx, plan)

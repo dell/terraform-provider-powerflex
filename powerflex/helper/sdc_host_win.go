@@ -43,10 +43,8 @@ func validateWinInputs(drvCfg string, mdms []string) error {
 		}
 	}
 	for _, mdm := range mdms {
-		for _, ip := range strings.Split(mdm, ",") {
-			if err := client.ValidateHost("mdm ip", strings.TrimSpace(ip)); err != nil {
-				return err
-			}
+		if err := client.ValidateHostList("mdm ip", mdm); err != nil {
+			return err
 		}
 	}
 	return nil

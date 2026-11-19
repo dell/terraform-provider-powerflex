@@ -18,6 +18,7 @@ package client
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"os"
@@ -136,15 +137,28 @@ func (p *SSHProvisioner) Close() error {
 	return p.sshClient.Close()
 }
 
+var (
+	redactPassword = regexp.MustCompile(`--password\s+` + shellWord)
+	redactUser     = regexp.MustCompile(`--user\s+` + shellWord)
+	redactColon    = regexp.MustCompile(`:(\S+)`)
+)
+
+// sanitizeCommand masks possible passwords in a command before it is logged or returned in an error
+func sanitizeCommand(cmd string) string {
+	s := redactPassword.ReplaceAllString(cmd, "--password ****")
+	s = redactUser.ReplaceAllString(s, "--user ****")
+	return redactColon.ReplaceAllString(s, ":***")
+}
+
 // Run runs ssh command
 func (p *SSHProvisioner) Run(cmd string) (string, error) {
-	// Sanitize the command for possible passwords in the logs
-	re := regexp.MustCompile(`--password\s+` + shellWord)
-	reUser := regexp.MustCompile(`--user\s+` + shellWord)
-	reNext := regexp.MustCompile(`:(\S+)`)
-	sanitizedOutput := re.ReplaceAllString(cmd, "--password ****")
-	sanitizedOutput = reUser.ReplaceAllString(sanitizedOutput, "--user ****")
-	sanitizedOutput = reNext.ReplaceAllString(sanitizedOutput, ":***")
+	return p.RunWithStdin(cmd, "")
+}
+
+// RunWithStdin runs ssh command and writes stdin to its standard input.
+// Use it to pass secrets so they do not appear on the remote command line.
+func (p *SSHProvisioner) RunWithStdin(cmd, stdin string) (string, error) {
+	sanitizedOutput := sanitizeCommand(cmd)
 	p.logger.Printf("Running command: %s", sanitizedOutput)
 
 	session, err := p.sshClient.NewSession()
@@ -152,11 +166,66 @@ func (p *SSHProvisioner) Run(cmd string) (string, error) {
 		return "", fmt.Errorf("failed to create session: %w", err)
 	}
 	defer session.Close()
+	if stdin != "" {
+		session.Stdin = strings.NewReader(stdin)
+	}
 	output, err := session.CombinedOutput(cmd)
 	if err != nil {
 		return string(output), fmt.Errorf("failed to run command %s: %w", sanitizedOutput, err)
 	}
 	return string(output), nil
+}
+
+// RunWithPasswordPrompt runs ssh command in a pseudo-terminal and types secret at its first "password:" prompt.
+// Use it for tools such as scli that only read passwords from a terminal, so the secret stays off the command line.
+func (p *SSHProvisioner) RunWithPasswordPrompt(cmd, secret string) (string, error) {
+	sanitizedOutput := sanitizeCommand(cmd)
+	p.logger.Printf("Running command: %s", sanitizedOutput)
+
+	session, err := p.sshClient.NewSession()
+	if err != nil {
+		return "", fmt.Errorf("failed to create session: %w", err)
+	}
+	defer session.Close()
+	if err := session.RequestPty("dumb", 40, 200, ssh.TerminalModes{ssh.ECHO: 0}); err != nil {
+		return "", fmt.Errorf("failed to request pty: %w", err)
+	}
+	stdin, err := session.StdinPipe()
+	if err != nil {
+		return "", fmt.Errorf("failed to open stdin: %w", err)
+	}
+	pr, pw := io.Pipe()
+	session.Stdout, session.Stderr = pw, pw
+	if err := session.Start(cmd); err != nil {
+		return "", fmt.Errorf("failed to run command %s: %w", sanitizedOutput, err)
+	}
+	var out strings.Builder
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		buf, sent := make([]byte, 4096), false
+		for {
+			n, rErr := pr.Read(buf)
+			out.Write(buf[:n])
+			if !sent && strings.Contains(strings.ToLower(out.String()), "password:") {
+				_, _ = stdin.Write([]byte(secret + "\r"))
+				sent = true
+			}
+			if rErr != nil {
+				return
+			}
+		}
+	}()
+	timer := time.AfterFunc(5*time.Minute, func() { session.Close() })
+	err = session.Wait()
+	timer.Stop()
+	pw.Close()
+	<-done
+	output := strings.ReplaceAll(out.String(), "\r", "")
+	if err != nil {
+		return output, fmt.Errorf("failed to run command %s: %w", sanitizedOutput, err)
+	}
+	return output, nil
 }
 
 // RunWithDir runs ssh command with directory
