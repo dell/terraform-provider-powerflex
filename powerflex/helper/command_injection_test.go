@@ -384,6 +384,9 @@ func TestValidateWinInputs(t *testing.T) {
 	if err := validateWinInputs(`C:\Program Files\EMC\scaleio\sdc\bin`, []string{"10.0.0.1,10.0.0.2"}); err != nil {
 		t.Errorf("valid input rejected: %v", err)
 	}
+	if validateWinInputs("", []string{"10.1.1.1(New-Item C:\\x)"}) == nil || validateWinInputs("", []string{"10.1.1.1,(calc)"}) == nil {
+		t.Error("mdm containing a PowerShell subexpression should be rejected")
+	}
 	for _, payload := range []string{`C:\x'; calc; '`, "C:\\x & calc", "C:\\x | calc", "$(calc)", "`calc`", "C:\\x\"; calc"} {
 		if validateWinInputs(payload, nil) == nil {
 			t.Errorf("windows_drv_cfg %q should be rejected", payload)
