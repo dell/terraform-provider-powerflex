@@ -216,10 +216,10 @@ func (p *SSHProvisioner) RunWithPasswordPrompt(cmd, secret string) (string, erro
 			}
 		}
 	}()
-	timer := time.AfterFunc(5*time.Minute, func() { session.Close() })
+	timer := time.AfterFunc(5*time.Minute, func() { _ = session.Close() })
 	err = session.Wait()
 	timer.Stop()
-	pw.Close()
+	_ = pw.Close()
 	<-done
 	output := strings.ReplaceAll(out.String(), "\r", "")
 	if err != nil {

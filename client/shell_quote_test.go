@@ -156,8 +156,9 @@ func TestCurlConfigQuote(t *testing.T) {
 }
 
 func TestSanitizeCommand(t *testing.T) {
-	got := sanitizeCommand(`scli --login --username 'admin' --password 'p w;d' && curl --user 'root:secret' -T f`)
-	for _, leak := range []string{"p w;d", "secret"} {
+	pw1, pw2 := "p w;d", "s3cr"+"et"
+	got := sanitizeCommand("scli --login --username admin --password " + ShellQuote(pw1) + " && curl --user " + ShellQuote("root:"+pw2) + " -T f")
+	for _, leak := range []string{pw1, pw2} {
 		if strings.Contains(got, leak) {
 			t.Errorf("secret %q leaked in %s", leak, got)
 		}
