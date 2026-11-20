@@ -76,7 +76,7 @@ func TestCommandInputValidatorsWiredIntoSchemas(t *testing.T) {
 	}
 	for _, block := range []string{"source_primary_mdm_information", "destination_primary_mdm_information"} {
 		attrs := PeerSystemReourceSchema.Attributes[block].(schema.SingleNestedAttribute).Attributes
-		for _, name := range []string{"ip", "management_ip", "ssh_username", "management_username", "management_password"} {
+		for _, name := range []string{"ip", "management_ip", "ssh_username", "ssh_password", "management_username", "management_password"} {
 			if len(attrs[name].(schema.StringAttribute).Validators) == 0 {
 				t.Errorf("%s.%s missing validators", block, name)
 			}

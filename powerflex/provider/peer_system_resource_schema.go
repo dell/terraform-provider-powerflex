@@ -113,6 +113,7 @@ var PeerSystemReourceSchema schema.Schema = schema.Schema{
 					MarkdownDescription: "ssh password of the source primary mdm instance.",
 					Optional:            true,
 					Sensitive:           true,
+					Validators:          []validator.String{noControlCharsValidator},
 				},
 				"management_ip": schema.StringAttribute{
 					Description:         "ip of the source management instance.",
@@ -165,6 +166,7 @@ var PeerSystemReourceSchema schema.Schema = schema.Schema{
 					MarkdownDescription: "ssh password of the primary destination mdm instance.",
 					Optional:            true,
 					Sensitive:           true,
+					Validators:          []validator.String{noControlCharsValidator},
 				},
 				"management_ip": schema.StringAttribute{
 					Description:         "ip of the destination management instance.",
