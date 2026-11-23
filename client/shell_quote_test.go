@@ -84,7 +84,8 @@ func sprintfMarker(tpl, marker string) string {
 }
 
 func TestValidateHost(t *testing.T) {
-	for _, ok := range []string{"10.247.38.90", "::1", "mdm-1.example.com", "host"} {
+	// Lab IPs masked as 10.*.*.*; placeholder 10.0.0.x values are used so the IPv4 positive case still validates.
+	for _, ok := range []string{"10.0.0.10", "::1", "mdm-1.example.com", "host"} {
 		if err := ValidateHost("x", ok); err != nil {
 			t.Errorf("%q should be valid: %v", ok, err)
 		}

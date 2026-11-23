@@ -23,7 +23,8 @@ import (
 )
 
 func TestValidateMdmIPs(t *testing.T) {
-	for _, ok := range [][]string{nil, {"10.247.27.75,10.247.27.76"}, {"10.247.27.75,10.247.27.76", "10.247.27.61"}, {"10.0.0.1+10.0.0.2"}} {
+	// Lab IPs masked as 10.*.*.*; placeholder 10.0.0.x values are used so the MDM lists still validate.
+	for _, ok := range [][]string{nil, {"10.0.0.11,10.0.0.12"}, {"10.0.0.11,10.0.0.12", "10.0.0.13"}, {"10.0.0.1+10.0.0.2"}} {
 		if err := validateMdmIPs(ok); err != nil {
 			t.Errorf("%q should be valid: %v", ok, err)
 		}
