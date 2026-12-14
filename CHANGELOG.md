@@ -13,11 +13,11 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 -->
-# v1.9.1 (October 2026)
+# v1.9.1 (December 2026)
 
 ## Release Summary
 
-This patch release addresses critical defects discovered in the v1.9.0 Gen2 (5.x) release, including import failures, payload errors, and crash conditions, along with a security dependency update.
+This patch release addresses critical defects discovered in the v1.9.0 Gen2 (5.x) release, including import failures, payload errors, and crash conditions, along with fixes for OS command injection in remote command execution and security dependency updates.
 
 ## Bug Fixes
 
@@ -34,8 +34,12 @@ This patch release addresses critical defects discovered in the v1.9.0 Gen2 (5.x
 
 ## Security
 
+* Fixed OS command injection in the remote command execution used by the `powerflex_sdc_host` and `powerflex_peer_system` resources (issue #132). All values interpolated into SSH and ESXi commands are now shell-quoted, values used in WinRM/PowerShell commands are validated, and log redaction of quoted secrets was hardened.
+* Credentials are no longer passed on command lines: `scli --login` reads the management password from its terminal prompt, and `curl` reads the user name and password from a configuration on stdin.
+* Added plan-time validation for `powerflex_peer_system` hosts, user names and passwords (including control characters in `management_password` and `ssh_password`), and for `powerflex_sdc_host` `linux_drv_cfg`, `windows_drv_cfg`, `remote.dir`, `esxi.guid` and `clusters_mdm_ips`. Windows MDM IPs are validated as IP addresses or host names.
 * Upgraded `golang.org/x/crypto` from v0.57.0 to v0.58.0 to address Black Duck reported vulnerabilities.
-* Upgraded transitive dependencies: `golang.org/x/net` (v0.59.0→v0.60.0), `golang.org/x/sync` (v0.23.0→v0.24.0), `golang.org/x/sys` (v0.48.0→v0.49.0), `golang.org/x/text` (v0.42.0→v0.43.0), `golang.org/x/tools` (v0.49.0→v0.51.0).
+* Upgraded dependencies flagged by Black Duck: `github.com/go-jose/go-jose/v4` (v4.1.5→v4.1.9), `go.opentelemetry.io/otel` (v1.46.0→v1.47.0), `github.com/go-git/go-git/v5` (v5.19.2→v5.19.3), `github.com/go-chi/chi/v5` (v5.5.0), `github.com/yuin/goldmark` (v1.8.7) and `github.com/evanw/esbuild` (v0.28.2).
+* Upgraded transitive dependencies: `golang.org/x/net` (v0.59.0→v0.61.0), `golang.org/x/sync` (v0.23.0→v0.25.0), `golang.org/x/sys` (v0.48.0→v0.49.0), `golang.org/x/text` (v0.42.0→v0.44.0), `golang.org/x/tools` (v0.49.0→v0.52.0), `golang.org/x/mod` (v0.41.0→v0.42.0).
 
 # v1.9.0 (September 2026)
 
