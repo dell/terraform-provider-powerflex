@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -265,5 +265,13 @@ func (r *replicationPairResource) Delete(ctx context.Context, req resource.Delet
 // ImportState - function to ImportState for ReplicationPair resource.
 func (r *replicationPairResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	tflog.Debug(ctx, "[POWERFLEX] ImportState :-- "+helper.PrettyJSON(req))
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Error reading replication pair", "Please provide a valid replication pair ID")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

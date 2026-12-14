@@ -52,6 +52,18 @@ type StoragePoolParamGen2 struct {
 	ProtectionScheme *string `json:"protectionScheme,omitempty"`
 	// Compression method
 	CompressionMethod *string `json:"compressionMethod,omitempty"`
+	// Device Group ID to associate with the Storage Pool (Gen2)
+	DeviceGroupId *string `json:"deviceGroupId,omitempty"`
+	// Data protection generation type for the Storage Pool (e.g. \"EC\" for Erasure Coding). Required for Gen2 Erasure Coding storage pools.
+	Gen *string `json:"gen,omitempty"`
+	// Number of data slices used in erasure coding (derived from protection_scheme: 2 for TwoPlusTwo, 8 for EightPlusTwo)
+	NumDataSlices *string `json:"numDataSlices,omitempty"`
+	// Number of protection slices used in erasure coding (always 2)
+	NumProtectionSlices *string `json:"numProtectionSlices,omitempty"`
+	// Physical size of the Storage Pool in GB. Required unless useAllAvailableCapacity is set.
+	PhysicalSizeGB *string `json:"physicalSizeGB,omitempty"`
+	// Whether to use all available capacity for the Storage Pool. Required unless physicalSizeGB is set.
+	UseAllAvailableCapacity *bool `json:"useAllAvailableCapacity,omitempty"`
 }
 
 type _StoragePoolParamGen2 StoragePoolParamGen2
@@ -539,6 +551,198 @@ func (o *StoragePoolParamGen2) SetCompressionMethod(v string) {
 	o.CompressionMethod = &v
 }
 
+// GetDeviceGroupId returns the DeviceGroupId field value if set, zero value otherwise.
+func (o *StoragePoolParamGen2) GetDeviceGroupId() string {
+	if o == nil || IsNil(o.DeviceGroupId) {
+		var ret string
+		return ret
+	}
+	return *o.DeviceGroupId
+}
+
+// GetDeviceGroupIdOk returns a tuple with the DeviceGroupId field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *StoragePoolParamGen2) GetDeviceGroupIdOk() (*string, bool) {
+	if o == nil || IsNil(o.DeviceGroupId) {
+		return nil, false
+	}
+	return o.DeviceGroupId, true
+}
+
+// HasDeviceGroupId returns a boolean if a field has been set.
+func (o *StoragePoolParamGen2) HasDeviceGroupId() bool {
+	if o != nil && !IsNil(o.DeviceGroupId) {
+		return true
+	}
+
+	return false
+}
+
+// SetDeviceGroupId gets a reference to the given string and assigns it to the DeviceGroupId field.
+func (o *StoragePoolParamGen2) SetDeviceGroupId(v string) {
+	o.DeviceGroupId = &v
+}
+
+// GetGen returns the Gen field value if set, zero value otherwise.
+func (o *StoragePoolParamGen2) GetGen() string {
+	if o == nil || IsNil(o.Gen) {
+		var ret string
+		return ret
+	}
+	return *o.Gen
+}
+
+// GetGenOk returns a tuple with the Gen field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *StoragePoolParamGen2) GetGenOk() (*string, bool) {
+	if o == nil || IsNil(o.Gen) {
+		return nil, false
+	}
+	return o.Gen, true
+}
+
+// HasGen returns a boolean if a field has been set.
+func (o *StoragePoolParamGen2) HasGen() bool {
+	if o != nil && !IsNil(o.Gen) {
+		return true
+	}
+
+	return false
+}
+
+// SetGen gets a reference to the given string and assigns it to the Gen field.
+func (o *StoragePoolParamGen2) SetGen(v string) {
+	o.Gen = &v
+}
+
+// GetNumDataSlices returns the NumDataSlices field value if set, zero value otherwise.
+func (o *StoragePoolParamGen2) GetNumDataSlices() string {
+	if o == nil || IsNil(o.NumDataSlices) {
+		var ret string
+		return ret
+	}
+	return *o.NumDataSlices
+}
+
+// GetNumDataSlicesOk returns a tuple with the NumDataSlices field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *StoragePoolParamGen2) GetNumDataSlicesOk() (*string, bool) {
+	if o == nil || IsNil(o.NumDataSlices) {
+		return nil, false
+	}
+	return o.NumDataSlices, true
+}
+
+// HasNumDataSlices returns a boolean if a field has been set.
+func (o *StoragePoolParamGen2) HasNumDataSlices() bool {
+	if o != nil && !IsNil(o.NumDataSlices) {
+		return true
+	}
+
+	return false
+}
+
+// SetNumDataSlices gets a reference to the given string and assigns it to the NumDataSlices field.
+func (o *StoragePoolParamGen2) SetNumDataSlices(v string) {
+	o.NumDataSlices = &v
+}
+
+// GetNumProtectionSlices returns the NumProtectionSlices field value if set, zero value otherwise.
+func (o *StoragePoolParamGen2) GetNumProtectionSlices() string {
+	if o == nil || IsNil(o.NumProtectionSlices) {
+		var ret string
+		return ret
+	}
+	return *o.NumProtectionSlices
+}
+
+// GetNumProtectionSlicesOk returns a tuple with the NumProtectionSlices field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *StoragePoolParamGen2) GetNumProtectionSlicesOk() (*string, bool) {
+	if o == nil || IsNil(o.NumProtectionSlices) {
+		return nil, false
+	}
+	return o.NumProtectionSlices, true
+}
+
+// HasNumProtectionSlices returns a boolean if a field has been set.
+func (o *StoragePoolParamGen2) HasNumProtectionSlices() bool {
+	if o != nil && !IsNil(o.NumProtectionSlices) {
+		return true
+	}
+
+	return false
+}
+
+// SetNumProtectionSlices gets a reference to the given string and assigns it to the NumProtectionSlices field.
+func (o *StoragePoolParamGen2) SetNumProtectionSlices(v string) {
+	o.NumProtectionSlices = &v
+}
+
+// GetPhysicalSizeGB returns the PhysicalSizeGB field value if set, zero value otherwise.
+func (o *StoragePoolParamGen2) GetPhysicalSizeGB() string {
+	if o == nil || IsNil(o.PhysicalSizeGB) {
+		var ret string
+		return ret
+	}
+	return *o.PhysicalSizeGB
+}
+
+// GetPhysicalSizeGBOk returns a tuple with the PhysicalSizeGB field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *StoragePoolParamGen2) GetPhysicalSizeGBOk() (*string, bool) {
+	if o == nil || IsNil(o.PhysicalSizeGB) {
+		return nil, false
+	}
+	return o.PhysicalSizeGB, true
+}
+
+// HasPhysicalSizeGB returns a boolean if a field has been set.
+func (o *StoragePoolParamGen2) HasPhysicalSizeGB() bool {
+	if o != nil && !IsNil(o.PhysicalSizeGB) {
+		return true
+	}
+
+	return false
+}
+
+// SetPhysicalSizeGB gets a reference to the given string and assigns it to the PhysicalSizeGB field.
+func (o *StoragePoolParamGen2) SetPhysicalSizeGB(v string) {
+	o.PhysicalSizeGB = &v
+}
+
+// GetUseAllAvailableCapacity returns the UseAllAvailableCapacity field value if set, zero value otherwise.
+func (o *StoragePoolParamGen2) GetUseAllAvailableCapacity() bool {
+	if o == nil || IsNil(o.UseAllAvailableCapacity) {
+		var ret bool
+		return ret
+	}
+	return *o.UseAllAvailableCapacity
+}
+
+// GetUseAllAvailableCapacityOk returns a tuple with the UseAllAvailableCapacity field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *StoragePoolParamGen2) GetUseAllAvailableCapacityOk() (*bool, bool) {
+	if o == nil || IsNil(o.UseAllAvailableCapacity) {
+		return nil, false
+	}
+	return o.UseAllAvailableCapacity, true
+}
+
+// HasUseAllAvailableCapacity returns a boolean if a field has been set.
+func (o *StoragePoolParamGen2) HasUseAllAvailableCapacity() bool {
+	if o != nil && !IsNil(o.UseAllAvailableCapacity) {
+		return true
+	}
+
+	return false
+}
+
+// SetUseAllAvailableCapacity gets a reference to the given bool and assigns it to the UseAllAvailableCapacity field.
+func (o *StoragePoolParamGen2) SetUseAllAvailableCapacity(v bool) {
+	o.UseAllAvailableCapacity = &v
+}
+
 func (o StoragePoolParamGen2) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -589,6 +793,24 @@ func (o StoragePoolParamGen2) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.CompressionMethod) {
 		toSerialize["compressionMethod"] = o.CompressionMethod
+	}
+	if !IsNil(o.DeviceGroupId) {
+		toSerialize["deviceGroupId"] = o.DeviceGroupId
+	}
+	if !IsNil(o.Gen) {
+		toSerialize["gen"] = o.Gen
+	}
+	if !IsNil(o.NumDataSlices) {
+		toSerialize["numDataSlices"] = o.NumDataSlices
+	}
+	if !IsNil(o.NumProtectionSlices) {
+		toSerialize["numProtectionSlices"] = o.NumProtectionSlices
+	}
+	if !IsNil(o.PhysicalSizeGB) {
+		toSerialize["physicalSizeGB"] = o.PhysicalSizeGB
+	}
+	if !IsNil(o.UseAllAvailableCapacity) {
+		toSerialize["useAllAvailableCapacity"] = o.UseAllAvailableCapacity
 	}
 	return toSerialize, nil
 }

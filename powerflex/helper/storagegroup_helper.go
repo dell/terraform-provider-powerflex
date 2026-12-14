@@ -68,6 +68,12 @@ func UpdateStoragepoolState(storagepool *scaleiotypes.StoragePool, plan models.S
 	if state.CompressionMethod.IsUnknown() {
 		state.CompressionMethod = types.StringNull()
 	}
+	if state.PhysicalSizeGB.IsUnknown() {
+		state.PhysicalSizeGB = types.Int64Null()
+	}
+	if state.UseAllAvailableCapacity.IsUnknown() {
+		state.UseAllAvailableCapacity = types.BoolNull()
+	}
 	return state
 }
 

@@ -20,6 +20,7 @@ package provider
 import (
 	"context"
 
+	"terraform-provider-powerflex/clientgen"
 	"terraform-provider-powerflex/powerflex/helper"
 	"terraform-provider-powerflex/powerflex/models"
 
@@ -41,8 +42,9 @@ func NewDeviceResource() resource.Resource {
 
 // deviceResource is the resource implementation.
 type deviceResource struct {
-	client *goscaleio.Client
-	system *goscaleio.System
+	client    *goscaleio.Client
+	system    *goscaleio.System
+	genClient *clientgen.APIClient
 }
 
 func (r *deviceResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -114,13 +116,14 @@ func (r *deviceResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				},
 			},
 			"sds_id": schema.StringAttribute{
-				Description:         "ID of the SDS. Conflicts with 'sds_name'. Cannot be updated. Deprecated in Gen2 5.x — use storage_node_id instead.",
-				MarkdownDescription: "ID of the SDS. Conflicts with `sds_name`. Cannot be updated. **Deprecated** in Gen2 5.x — use `storage_node_id` instead.",
+				Description:         "ID of the SDS. Conflicts with 'sds_name'. Cannot be updated. Deprecated in Gen2 5.x — use storage_node_id instead. Required (along with sds_name) only when storage_node_id is not set.",
+				MarkdownDescription: "ID of the SDS. Conflicts with `sds_name`. Cannot be updated. **Deprecated** in Gen2 5.x — use `storage_node_id` instead. Required (along with `sds_name`) only when `storage_node_id` is not set.",
 				Computed:            true,
 				Optional:            true,
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(1),
-					stringvalidator.ExactlyOneOf(path.MatchRoot("sds_name")),
+					stringvalidator.ConflictsWith(path.MatchRoot("sds_name")),
+					stringvalidator.ConflictsWith(path.MatchRoot("storage_node_id")),
 				},
 			},
 			"sds_name": schema.StringAttribute{
@@ -129,14 +132,16 @@ func (r *deviceResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Optional:            true,
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(1),
+					stringvalidator.ConflictsWith(path.MatchRoot("storage_node_id")),
 				},
 			},
 			"media_type": schema.StringAttribute{
-				Description:         "Media type of the device. Valid values are 'HDD', 'SSD'.",
-				MarkdownDescription: "Media type of the device. Valid values are `HDD`, `SSD`.",
+				Description:         "Media type of the device. Valid values are 'HDD', 'SSD', 'PMEM'.",
+				MarkdownDescription: "Media type of the device. Valid values are `HDD`, `SSD`, `PMEM`.",
 				Optional:            true,
 				Computed:            true,
 				Validators: []validator.String{stringvalidator.OneOf(
+					"PMEM",
 					"HDD",
 					"SSD",
 				)},
@@ -175,16 +180,23 @@ func (r *deviceResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 			// Gen2 (5.x) attributes
 			"storage_node_id": schema.StringAttribute{
-				Description:         "Storage Node ID (Gen2 5.x only). Replaces sds_id for Gen2 systems.",
-				MarkdownDescription: "Storage Node ID (Gen2 5.x only). Replaces `sds_id` for Gen2 systems.",
+				Description:         "Storage Node ID (Gen2 5.x only). Replaces sds_id/sds_name for Gen2 systems. storage_pool_id/storage_pool_name is still required alongside this attribute.",
+				MarkdownDescription: "Storage Node ID (Gen2 5.x only). Replaces `sds_id`/`sds_name` for Gen2 systems. `storage_pool_id`/`storage_pool_name` is still required alongside this attribute.",
 				Optional:            true,
 				Computed:            true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
+				},
 			},
 			"device_group_id": schema.StringAttribute{
-				Description:         "Device Group ID (Gen2 5.x only). Replaces storage_pool_id for Gen2 systems.",
-				MarkdownDescription: "Device Group ID (Gen2 5.x only). Replaces `storage_pool_id` for Gen2 systems.",
+				Description:         "Device Group ID (Gen2 5.x only). Optional association alongside storage_node_id; does not replace storage_pool_id.",
+				MarkdownDescription: "Device Group ID (Gen2 5.x only). Optional association alongside `storage_node_id`; does not replace `storage_pool_id`.",
 				Optional:            true,
 				Computed:            true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtLeast(1),
+					stringvalidator.AlsoRequires(path.MatchRoot("storage_node_id")),
+				},
 			},
 		},
 	}
@@ -201,6 +213,7 @@ func (r *deviceResource) Configure(_ context.Context, req resource.ConfigureRequ
 	}
 
 	r.client = req.ProviderData.(*powerflexProvider).client
+	r.genClient = req.ProviderData.(*powerflexProvider).genClient
 
 	system, err := helper.GetFirstSystem(r.client)
 
@@ -234,10 +247,21 @@ func (r *deviceResource) ValidateConfig(ctx context.Context, req resource.Valida
 	}
 
 	// Deprecation warnings for Gen2 5.x parameters
-	if !config.SdsID.IsNull() || !config.SdsName.IsNull() {
+	sdsSet := !config.SdsID.IsNull() || !config.SdsName.IsNull()
+	nodeSet := !config.StorageNodeID.IsNull()
+
+	if sdsSet {
 		resp.Diagnostics.AddWarning(
 			"Deprecated Parameter Usage",
 			"sds_id and sds_name are deprecated for PowerFlex 5.x Gen2 systems. Use storage_node_id instead.",
+		)
+	}
+
+	// Exactly one identity source (Gen1 SDS or Gen2 Storage Node) must be provided.
+	if !sdsSet && !nodeSet {
+		resp.Diagnostics.AddError(
+			"Invalid Attribute Combination",
+			"One of sds_id, sds_name (Gen1) or storage_node_id (Gen2) must be specified.",
 		)
 	}
 }
@@ -256,10 +280,14 @@ func (r *deviceResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	diags = r.getSdsID(&plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
+	isGen2 := !plan.StorageNodeID.IsNull() && plan.StorageNodeID.ValueString() != ""
+
+	if !isGen2 {
+		diags = r.getSdsID(&plan)
+		resp.Diagnostics.Append(diags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 
 	spInstance, diags = r.getStoragePoolID(&plan)
@@ -268,24 +296,68 @@ func (r *deviceResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	deviceParam := &goscaleio_types.DeviceParam{
-		Name:                     plan.Name.ValueString(),
-		DeviceCurrentPathname:    plan.DevicePath.ValueString(),
-		SdsID:                    plan.SdsID.ValueString(),
-		StoragePoolID:            plan.StoragePoolID.ValueString(),
-		MediaType:                plan.MediaType.ValueString(),
-		ExternalAccelerationType: plan.ExternalAccelerationType.ValueString(),
-	}
-
 	sp := goscaleio.NewStoragePoolEx(r.client, spInstance)
+	var deviceID string
 
-	deviceID, err2 := sp.AttachDevice(deviceParam)
-	if err2 != nil {
-		resp.Diagnostics.AddError(
-			"Error adding device with path: "+plan.DevicePath.ValueString(),
-			"unexpected error: "+err2.Error(),
-		)
-		return
+	if isGen2 {
+		// Gen2 (5.x) path: attach the device via storage_node_id/device_group_id
+		// instead of the deprecated sds_id/sds_name. storage_pool_id is still
+		// required by the Gen2 API, so it is resolved above via getStoragePoolID.
+		if r.genClient == nil {
+			resp.Diagnostics.AddError(
+				"Gen2 API Client Not Available",
+				"The Gen2 API client is required to create a device using storage_node_id. "+
+					"Ensure the PowerFlex system supports Gen2 APIs (5.0+).",
+			)
+			return
+		}
+
+		deviceParamGen2 := clientgen.DeviceParamGen2{
+			DeviceCurrentPathname: plan.DevicePath.ValueString(),
+			StoragePoolId:         spInstance.ID,
+			NodeId:                clientgen.PtrString(plan.StorageNodeID.ValueString()),
+		}
+		if !plan.Name.IsNull() && plan.Name.ValueString() != "" {
+			deviceParamGen2.Name = clientgen.PtrString(plan.Name.ValueString())
+		}
+		if !plan.DeviceGroupID.IsNull() && plan.DeviceGroupID.ValueString() != "" {
+			deviceParamGen2.DeviceGroupId = clientgen.PtrString(plan.DeviceGroupID.ValueString())
+		}
+		if !plan.MediaType.IsNull() && plan.MediaType.ValueString() != "" {
+			deviceParamGen2.MediaType = clientgen.PtrString(plan.MediaType.ValueString())
+		}
+		if !plan.ExternalAccelerationType.IsNull() && plan.ExternalAccelerationType.ValueString() != "" {
+			deviceParamGen2.ExternalAccelerationType = clientgen.PtrString(plan.ExternalAccelerationType.ValueString())
+		}
+
+		result, _, err2 := r.genClient.DeviceAPI.AttachDeviceGen2(ctx).DeviceParamGen2(deviceParamGen2).Execute()
+		if err2 != nil {
+			resp.Diagnostics.AddError(
+				"Error adding device with path: "+plan.DevicePath.ValueString(),
+				"unexpected error: "+err2.Error(),
+			)
+			return
+		}
+		deviceID = result.GetId()
+	} else {
+		deviceParam := &goscaleio_types.DeviceParam{
+			Name:                     plan.Name.ValueString(),
+			DeviceCurrentPathname:    plan.DevicePath.ValueString(),
+			SdsID:                    plan.SdsID.ValueString(),
+			StoragePoolID:            plan.StoragePoolID.ValueString(),
+			MediaType:                plan.MediaType.ValueString(),
+			ExternalAccelerationType: plan.ExternalAccelerationType.ValueString(),
+		}
+
+		var err2 error
+		deviceID, err2 = sp.AttachDevice(deviceParam)
+		if err2 != nil {
+			resp.Diagnostics.AddError(
+				"Error adding device with path: "+plan.DevicePath.ValueString(),
+				"unexpected error: "+err2.Error(),
+			)
+			return
+		}
 	}
 
 	deviceResponse, err3 := r.system.GetDevice(deviceID)
@@ -374,15 +446,36 @@ func (r *deviceResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 
-	diags = r.getSdsID(&plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
+	// Gen2 devices are identified by storage_node_id; sds_id/sds_name are unset,
+	// so resolving an SDS here would fail with "Couldn't find SDS".
+	isGen2 := isKnownNonEmpty(plan.StorageNodeID) || isKnownNonEmpty(state.StorageNodeID)
+	if !isGen2 {
+		diags = r.getSdsID(&plan)
+		resp.Diagnostics.Append(diags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 
 	spInstance, diags = r.getStoragePoolID(&plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The device API does not return storage node / device group, so state may be
+	// null (e.g. after import); only reject an actual change from a known value.
+	if isKnownNonEmpty(state.StorageNodeID) && !plan.StorageNodeID.IsUnknown() && plan.StorageNodeID.ValueString() != state.StorageNodeID.ValueString() {
+		resp.Diagnostics.AddError(
+			"Storage Node ID cannot be updated",
+			"Storage Node ID cannot be updated")
+		return
+	}
+
+	if isKnownNonEmpty(state.DeviceGroupID) && !plan.DeviceGroupID.IsUnknown() && plan.DeviceGroupID.ValueString() != state.DeviceGroupID.ValueString() {
+		resp.Diagnostics.AddError(
+			"Device Group ID cannot be updated",
+			"Device Group ID cannot be updated")
 		return
 	}
 
@@ -520,8 +613,20 @@ func (r *deviceResource) Delete(ctx context.Context, req resource.DeleteRequest,
 
 // ImportState imports the resource
 func (r *deviceResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Error getting device", "Please provide a valid device ID")
+		return
+	}
 	// Retrieve import ID and save to id attribute
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+func isKnownNonEmpty(v types.String) bool {
+	return !v.IsNull() && !v.IsUnknown() && v.ValueString() != ""
 }
 
 // getSdsID populates the SDS ID in the plan

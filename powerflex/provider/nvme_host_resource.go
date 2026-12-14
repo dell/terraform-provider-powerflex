@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -339,5 +339,13 @@ func (r *NvmeHostResource) Delete(ctx context.Context, req resource.DeleteReques
 
 // ImportState imports the resource state.
 func (r *NvmeHostResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Could not get the NVMe host Details", "Please provide a valid NVMe host ID")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

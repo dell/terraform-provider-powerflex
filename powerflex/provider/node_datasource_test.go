@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -74,6 +74,7 @@ func TestAccDatasourceNode(t *testing.T) {
 	if os.Getenv("TF_ACC") == "1" {
 		t.Skip("Dont run with acceptance tests, this is an Unit test")
 	}
+	var bearerMocker *Mocker
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -104,6 +105,7 @@ func TestAccDatasourceNode(t *testing.T) {
 						FunctionMocker.UnPatch()
 					}
 					FunctionMocker = Mock((*goscaleio.GatewayClient).GetAllNodes).Return(nil, fmt.Errorf("Mock error")).Build()
+					bearerMocker = Mock((*nodeDataSource).getAllNodesWithBearerAuth).Return(nil, fmt.Errorf("Mock error")).Build()
 				},
 				Config:      ProviderConfigForTesting + NodeDataSourceConfig1,
 				ExpectError: regexp.MustCompile(`.*Unable to Read node details*.`),
@@ -113,6 +115,9 @@ func TestAccDatasourceNode(t *testing.T) {
 				PreConfig: func() {
 					if FunctionMocker != nil {
 						FunctionMocker.UnPatch()
+					}
+					if bearerMocker != nil {
+						bearerMocker.UnPatch()
 					}
 					FunctionMocker = Mock(helper.GetDataSourceByValue).Return(nil, fmt.Errorf("Mock error")).Build()
 				},

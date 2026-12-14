@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -93,6 +93,7 @@ var PeerSystemReourceSchema schema.Schema = schema.Schema{
 					Description:         "ip of the primary source mdm instance.",
 					MarkdownDescription: "ip of the primary source mdm instance.",
 					Optional:            true,
+					Validators:          []validator.String{hostValidator},
 				},
 				"ssh_port": schema.StringAttribute{
 					Description:         "port of the primary source mdm instance.",
@@ -105,28 +106,33 @@ var PeerSystemReourceSchema schema.Schema = schema.Schema{
 					Description:         "ssh username of the source primary mdm instance.",
 					MarkdownDescription: "ssh username of the source primary mdm instance.",
 					Optional:            true,
+					Validators:          []validator.String{usernameValidator},
 				},
 				"ssh_password": schema.StringAttribute{
 					Description:         "ssh password of the source primary mdm instance.",
 					MarkdownDescription: "ssh password of the source primary mdm instance.",
 					Optional:            true,
 					Sensitive:           true,
+					Validators:          []validator.String{noControlCharsValidator},
 				},
 				"management_ip": schema.StringAttribute{
 					Description:         "ip of the source management instance.",
 					MarkdownDescription: "ip of the source management instance.",
 					Optional:            true,
+					Validators:          []validator.String{hostValidator},
 				},
 				"management_username": schema.StringAttribute{
 					Description:         "ssh username of the source management instance.",
 					MarkdownDescription: "ssh username of the source management instance.",
 					Optional:            true,
+					Validators:          []validator.String{usernameValidator},
 				},
 				"management_password": schema.StringAttribute{
 					Description:         "password of the source instance.",
 					MarkdownDescription: "password of the source instance.",
 					Optional:            true,
 					Sensitive:           true,
+					Validators:          []validator.String{noControlCharsValidator},
 				},
 			},
 		},
@@ -140,6 +146,7 @@ var PeerSystemReourceSchema schema.Schema = schema.Schema{
 					Description:         "ip of the primary destination mdm instance.",
 					MarkdownDescription: "ip of the primary destination mdm instance.",
 					Optional:            true,
+					Validators:          []validator.String{hostValidator},
 				},
 				"ssh_port": schema.StringAttribute{
 					Description:         "port of the primary destination mdm instance.",
@@ -152,28 +159,33 @@ var PeerSystemReourceSchema schema.Schema = schema.Schema{
 					Description:         "ssh username of the destination primary mdm instance.",
 					MarkdownDescription: "ssh username of the destination primary mdm instance.",
 					Optional:            true,
+					Validators:          []validator.String{usernameValidator},
 				},
 				"ssh_password": schema.StringAttribute{
 					Description:         "ssh password of the primary destination mdm instance.",
 					MarkdownDescription: "ssh password of the primary destination mdm instance.",
 					Optional:            true,
 					Sensitive:           true,
+					Validators:          []validator.String{noControlCharsValidator},
 				},
 				"management_ip": schema.StringAttribute{
 					Description:         "ip of the destination management instance.",
 					MarkdownDescription: "ip of the destination management instance.",
 					Optional:            true,
+					Validators:          []validator.String{hostValidator},
 				},
 				"management_username": schema.StringAttribute{
 					Description:         "ssh username of the destination management instance.",
 					MarkdownDescription: "ssh username of the destination management instance.",
 					Optional:            true,
+					Validators:          []validator.String{usernameValidator},
 				},
 				"management_password": schema.StringAttribute{
 					Description:         "password of the management instance.",
 					MarkdownDescription: "password of the management instance.",
 					Optional:            true,
 					Sensitive:           true,
+					Validators:          []validator.String{noControlCharsValidator},
 				},
 			},
 		},

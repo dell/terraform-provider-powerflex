@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -159,6 +159,40 @@ func AddCertificate(ctx context.Context, client *goscaleio.Client, plan models.P
 	var destination models.PrimaryMdmInfo
 	plan.DestinationPrimaryMdmInfo.As(ctx, &destination, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})
 	plan.SourcePrimaryMdmInfo.As(ctx, &source, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})
+	for name, v := range map[string]string{
+		"source_primary_mdm_information.ip":                 source.IP,
+		"source_primary_mdm_information.management_ip":      source.ManagementIP,
+		"destination_primary_mdm_information.ip":            destination.IP,
+		"destination_primary_mdm_information.management_ip": destination.ManagementIP,
+	} {
+		if err := sshClient.ValidateHost(name, v); err != nil {
+			return err
+		}
+	}
+	for name, v := range map[string]string{
+		"source_primary_mdm_information.ssh_username":             source.Username,
+		"source_primary_mdm_information.management_username":      source.ManagementUsername,
+		"destination_primary_mdm_information.ssh_username":        destination.Username,
+		"destination_primary_mdm_information.management_username": destination.ManagementUsername,
+	} {
+		if err := sshClient.ValidateUsername(name, v); err != nil {
+			return err
+		}
+	}
+	for name, v := range map[string]*string{
+		"source_primary_mdm_information.management_password":      source.ManagementPassword,
+		"destination_primary_mdm_information.management_password": destination.ManagementPassword,
+	} {
+		if v == nil {
+			return fmt.Errorf("%s is required when add_certificate is true", name)
+		}
+		if err := sshClient.ValidateNoControlChars(name, *v); err != nil {
+			return err
+		}
+	}
+	if source.Password == nil {
+		return fmt.Errorf("source_primary_mdm_information.ssh_password is required when add_certificate is true")
+	}
 	// Create the destination ssh client
 	destProv, createSSHClientDestErr := sshClient.NewSSHProvisioner(sshClient.SSHProvisionerConfig{
 		Port:     destination.Port,
@@ -199,19 +233,21 @@ func AddCertificate(ctx context.Context, client *goscaleio.Client, plan models.P
 	}
 
 	// 2. Login to mdm
-	_, loginErr := destProv.Run(`scli --login --management_system_ip ` + destination.ManagementIP + ` --username ` + destination.ManagementUsername + ` --password ` + *destination.ManagementPassword)
+	_, loginErr := destProv.RunWithPasswordPrompt(`scli --login --management_system_ip `+sshClient.ShellQuote(destination.ManagementIP)+` --username `+sshClient.ShellQuote(destination.ManagementUsername), *destination.ManagementPassword)
 	if loginErr != nil {
 		return fmt.Errorf("Unable to login: %s", loginErr.Error())
 	}
 
 	// 3. Extract root cert
-	_, extractRootCertErr := destProv.Run(`scli --extract_root_ca --certificate_file ` + destination.ManagementIP + `_root.pem`)
+	_, extractRootCertErr := destProv.Run(`scli --extract_root_ca --certificate_file ` + sshClient.ShellQuote(destination.ManagementIP+`_root.pem`))
 	if extractRootCertErr != nil {
 		return fmt.Errorf("Unable to extract root certificate: %s", extractRootCertErr.Error())
 	}
 
 	// 4. Copy destination cert to source mdm Example: curl --insecure --user user:pass -T ip_root.pem sftp://ip/root/ip_root.pem
-	_, scpRootCertErr := destProv.Run(`curl --insecure --user ` + source.Username + `:` + *source.Password + ` -T ` + destination.ManagementIP + `_root.pem sftp://` + source.IP + `/root/` + destination.ManagementIP + `_root.pem`)
+	// The credentials are read from a curl config on stdin (-K -) so they are not on the command line.
+	_, scpRootCertErr := destProv.RunWithStdin(`curl --insecure -K - -T `+sshClient.ShellQuote(destination.ManagementIP+`_root.pem`)+` `+sshClient.ShellQuote(`sftp://`+source.IP+`/root/`+destination.ManagementIP+`_root.pem`),
+		"user = "+sshClient.CurlConfigQuote(source.Username+`:`+*source.Password)+"\n")
 	if scpRootCertErr != nil {
 		return fmt.Errorf("Unable to copy from certificate from source to destination: %s", scpRootCertErr.Error())
 	}
@@ -227,12 +263,12 @@ func AddCertificate(ctx context.Context, client *goscaleio.Client, plan models.P
 		return addLocalCertSourceErr
 	}
 	// 2. Login to mdm
-	_, loginSourceErr := sourceProv.Run(`scli --login --management_system_ip ` + source.ManagementIP + ` --username ` + source.ManagementUsername + ` --password ` + *source.ManagementPassword)
+	_, loginSourceErr := sourceProv.RunWithPasswordPrompt(`scli --login --management_system_ip `+sshClient.ShellQuote(source.ManagementIP)+` --username `+sshClient.ShellQuote(source.ManagementUsername), *source.ManagementPassword)
 	if loginSourceErr != nil {
 		return fmt.Errorf("Unable to login: %s", loginSourceErr.Error())
 	}
 	// 3. Add the cert of the destination as a trusted cert
-	_, addTrustedCertErr := sourceProv.Run(`scli --add_trusted_ca --certificate_file ` + destination.ManagementIP + `_root.pem --comment "Adding Peer Mdm ` + destination.ManagementIP + `_root.pem"`)
+	_, addTrustedCertErr := sourceProv.Run(`scli --add_trusted_ca --certificate_file ` + sshClient.ShellQuote(destination.ManagementIP+`_root.pem`) + ` --comment ` + sshClient.ShellQuote(`Adding Peer Mdm `+destination.ManagementIP+`_root.pem`))
 
 	// If the error state is equal to 7 that means the certificate is already trusted
 	// In this case we skip the error and just continue

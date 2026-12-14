@@ -34,7 +34,9 @@ type DeviceGroup struct {
 	UsedCapacityInKb *int32 `json:"usedCapacityInKb,omitempty"`
 	// Device Group status
 	Status *string `json:"status,omitempty"`
-	Links  []Link  `json:"links,omitempty"`
+	// Media type (e.g. HDD, SSD, PMEM)
+	MediaType *string `json:"mediaType,omitempty"`
+	Links     []Link  `json:"links,omitempty"`
 }
 
 // NewDeviceGroup instantiates a new DeviceGroup object
@@ -278,6 +280,38 @@ func (o *DeviceGroup) SetStatus(v string) {
 	o.Status = &v
 }
 
+// GetMediaType returns the MediaType field value if set, zero value otherwise.
+func (o *DeviceGroup) GetMediaType() string {
+	if o == nil || IsNil(o.MediaType) {
+		var ret string
+		return ret
+	}
+	return *o.MediaType
+}
+
+// GetMediaTypeOk returns a tuple with the MediaType field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *DeviceGroup) GetMediaTypeOk() (*string, bool) {
+	if o == nil || IsNil(o.MediaType) {
+		return nil, false
+	}
+	return o.MediaType, true
+}
+
+// HasMediaType returns a boolean if a field has been set.
+func (o *DeviceGroup) HasMediaType() bool {
+	if o != nil && !IsNil(o.MediaType) {
+		return true
+	}
+
+	return false
+}
+
+// SetMediaType gets a reference to the given string and assigns it to the MediaType field.
+func (o *DeviceGroup) SetMediaType(v string) {
+	o.MediaType = &v
+}
+
 // GetLinks returns the Links field value if set, zero value otherwise.
 func (o *DeviceGroup) GetLinks() []Link {
 	if o == nil || IsNil(o.Links) {
@@ -340,6 +374,9 @@ func (o DeviceGroup) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Status) {
 		toSerialize["status"] = o.Status
+	}
+	if !IsNil(o.MediaType) {
+		toSerialize["mediaType"] = o.MediaType
 	}
 	if !IsNil(o.Links) {
 		toSerialize["links"] = o.Links

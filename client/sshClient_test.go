@@ -178,7 +178,11 @@ func TestGetSSHConfigWithFixedHostKey(t *testing.T) {
 }
 
 func TestGetSSHConfigWithoutHostKey(t *testing.T) {
-	// Test that getSSHConfig fails when no known_hosts file and no host_key
+	// Test that getSSHConfig fails when no known_hosts file and no host_key.
+	// Use an isolated HOME so this is hermetic regardless of whether the
+	// machine running the test already has a ~/.ssh/known_hosts file.
+	t.Setenv("HOME", t.TempDir())
+
 	pass := "testpassword"
 	config := SSHProvisionerConfig{
 		IP:         "localhost",
@@ -191,7 +195,9 @@ func TestGetSSHConfigWithoutHostKey(t *testing.T) {
 	}
 
 	_, err := config.getSSHConfig()
-	assert.Error(t, err, "getSSHConfig should return error when no known_hosts and no host_key")
+	if !assert.Error(t, err, "getSSHConfig should return error when no known_hosts and no host_key") {
+		return
+	}
 	assert.Contains(t, err.Error(), "no known_hosts file found", "Error should mention known_hosts file")
 	assert.Contains(t, err.Error(), "no explicit host_key provided", "Error should mention host_key requirement")
 }

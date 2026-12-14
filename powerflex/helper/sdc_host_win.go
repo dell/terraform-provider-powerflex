@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -34,6 +34,21 @@ import (
 var (
 	byteData []byte
 )
+
+// validateWinInputs rejects values that could inject commands into the WinRM/PowerShell command line
+func validateWinInputs(drvCfg string, mdms []string) error {
+	if drvCfg != "" {
+		if err := client.ValidateWinArg("windows_drv_cfg", drvCfg); err != nil {
+			return err
+		}
+	}
+	for _, mdm := range mdms {
+		if err := client.ValidateHostList("mdm ip", mdm); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // UpdateWindowsMdms updates the mdms on an windows SDC host
 func (r *SdcHostResource) UpdateWindowsMdms(ctx context.Context, plan models.SdcHostModel) diag.Diagnostics {
@@ -75,6 +90,11 @@ func (r *SdcHostResource) UpdateWindowsMdms(ctx context.Context, plan models.Sdc
 	var mdms []string
 	respDiagnostics = append(respDiagnostics, plan.MdmIPs.ElementsAs(ctx, &mdms, true)...)
 	if respDiagnostics.HasError() {
+		return respDiagnostics
+	}
+
+	if vErr := validateWinInputs(plan.WindowsDrvCfg.ValueString(), mdms); vErr != nil {
+		respDiagnostics.AddError("Invalid input", vErr.Error())
 		return respDiagnostics
 	}
 
@@ -189,6 +209,11 @@ func (r *SdcHostResource) CreateWindows(ctx context.Context, plan models.SdcHost
 
 	if dgs.HasError() {
 		respDiagnostics = append(respDiagnostics, dgs...)
+		return plan, respDiagnostics
+	}
+
+	if vErr := validateWinInputs(plan.WindowsDrvCfg.ValueString(), mdmIPs); vErr != nil {
+		respDiagnostics.AddError("Invalid input", vErr.Error())
 		return plan, respDiagnostics
 	}
 

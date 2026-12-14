@@ -174,7 +174,7 @@ func (a *DeviceGroupAPIService) DeleteDeviceGroupExecute(r ApiDeleteDeviceGroupR
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/DeviceGroup/{groupId}"
+	localVarPath := localBasePath + "/instances/DeviceGroup::{groupId}"
 	localVarPath = strings.Replace(localVarPath, "{"+"groupId"+"}", url.PathEscape(parameterValueToString(r.groupId, "groupId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
@@ -269,7 +269,7 @@ func (a *DeviceGroupAPIService) GetDeviceGroupExecute(r ApiGetDeviceGroupRequest
 		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/DeviceGroup/{groupId}"
+	localVarPath := localBasePath + "/instances/DeviceGroup::{groupId}"
 	localVarPath = strings.Replace(localVarPath, "{"+"groupId"+"}", url.PathEscape(parameterValueToString(r.groupId, "groupId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
@@ -476,7 +476,7 @@ func (a *DeviceGroupAPIService) SetDeviceGroupNameExecute(r ApiSetDeviceGroupNam
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/DeviceGroup/{groupId}/action/setDeviceGroupName"
+	localVarPath := localBasePath + "/instances/DeviceGroup::{groupId}/action/setDeviceGroupName"
 	localVarPath = strings.Replace(localVarPath, "{"+"groupId"+"}", url.PathEscape(parameterValueToString(r.groupId, "groupId")), -1)
 
 	localVarHeaderParams := make(map[string]string)

@@ -180,7 +180,7 @@ func (a *StoragePoolAPIService) SetErasureCodingPolicyExecute(r ApiSetErasureCod
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/StoragePool/{poolId}/action/setErasureCodingPolicy"
+	localVarPath := localBasePath + "/instances/StoragePool::{poolId}/action/setErasureCodingPolicy"
 	localVarPath = strings.Replace(localVarPath, "{"+"poolId"+"}", url.PathEscape(parameterValueToString(r.poolId, "poolId")), -1)
 
 	localVarHeaderParams := make(map[string]string)

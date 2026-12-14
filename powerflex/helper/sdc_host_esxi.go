@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -139,6 +139,13 @@ func (r *SdcHostResource) updateMdms(ctx context.Context, plan models.SdcHostMod
 	tflog.Info(ctx, "Setting scini module parameters")
 	var respDiagnostics diag.Diagnostics
 
+	if guid := esxiInput.GUID.ValueString(); guid != "" {
+		if err := client.ValidateGUID("esxi.guid", guid); err != nil {
+			respDiagnostics.AddError("Invalid input", err.Error())
+			return respDiagnostics
+		}
+	}
+
 	mdmIPs, dgs := r.GetMdmIps(ctx, plan)
 
 	if dgs.HasError() {
@@ -150,6 +157,10 @@ func (r *SdcHostResource) updateMdms(ctx context.Context, plan models.SdcHostMod
 	if !plan.MdmIPs.IsUnknown() && len(plan.MdmIPs.Elements()) > 0 {
 		var mdms []string
 		respDiagnostics = append(respDiagnostics, plan.MdmIPs.ElementsAs(ctx, &mdms, true)...)
+		if err := validateMdmIPs(mdms); err != nil {
+			respDiagnostics.AddError("Invalid input", err.Error())
+			return respDiagnostics
+		}
 		params := map[string]string{
 			"IoctlIniGuidStr": esxiInput.GUID.ValueString(),
 			// for multi cluster this is a comma seperated list with a `+` inbetween clusters

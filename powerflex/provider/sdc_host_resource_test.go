@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -572,7 +572,7 @@ func TestAccResourceSDCHostUbuntu(t *testing.T) {
 					}
 					os_family = "esxi"
 					esxi = {
-						guid = "esxi-guid"
+						guid = "e5c0-0000-0000-0001"
 					}
 					name = "sdc-ubuntu2"
 					package_path = "%s"
@@ -670,7 +670,7 @@ func TestAccResourceSDCHostEsxi(t *testing.T) {
 						password = "%s"
 					}
 					esxi = {
-						guid = "dummy"
+						guid = "00000000-0000-0000-0000-000000000000"
 					}
 					os_family = "esxi"
 					name = "sdc-esxi"
@@ -807,7 +807,7 @@ func TestAccResourceSDCHostEsxi(t *testing.T) {
 						password = "%s"
 					}
 					esxi = {
-						guid = "invalid"
+						guid = "deadbeef-0000-0000-0000-000000000000"
 					}
 					os_family = "esxi"
 					name = "sdc-esxi2"

@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2023-2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 	"terraform-provider-powerflex/powerflex/helper"
 	"terraform-provider-powerflex/powerflex/models"
 
@@ -120,11 +121,18 @@ func (d *storagepoolDataSource) Read(ctx context.Context, req datasource.ReadReq
 		}
 		sdsList, err5 := sp.GetSDSStoragePool()
 		if err5 != nil {
-			resp.Diagnostics.AddError(
-				"Unable to get SDS associated with storage pool",
-				err5.Error(),
-			)
-			return
+			// On Gen2 systems, storage pools don't have SDS associations
+			// (no SpSds relationship link). Treat this as empty rather than fatal.
+			if strings.Contains(err5.Error(), "Failed to get relationship: SpSds") {
+				sdsList = []scaleiotypes.Sds{}
+				tflog.Warn(ctx, fmt.Sprintf("Storage pool %s has no SDS associations (Gen2 system)", val.ID))
+			} else {
+				resp.Diagnostics.AddError(
+					"Unable to get SDS associated with storage pool",
+					err5.Error(),
+				)
+				return
+			}
 		}
 		storagePool := helper.GetStoragePoolState(volList, sdsList, val)
 		state.StoragePools = append(state.StoragePools, storagePool)

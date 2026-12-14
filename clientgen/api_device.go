@@ -69,7 +69,7 @@ func (a *DeviceAPIService) ActivateDeviceExecute(r ApiActivateDeviceRequest) (*h
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/Device/{deviceId}/action/activateDevice"
+	localVarPath := localBasePath + "/instances/Device::{deviceId}/action/activateDevice"
 	localVarPath = strings.Replace(localVarPath, "{"+"deviceId"+"}", url.PathEscape(parameterValueToString(r.deviceId, "deviceId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
@@ -283,7 +283,7 @@ func (a *DeviceAPIService) ClearDeviceErrorExecute(r ApiClearDeviceErrorRequest)
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/Device/{deviceId}/action/clearDeviceError"
+	localVarPath := localBasePath + "/instances/Device::{deviceId}/action/clearDeviceError"
 	localVarPath = strings.Replace(localVarPath, "{"+"deviceId"+"}", url.PathEscape(parameterValueToString(r.deviceId, "deviceId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
@@ -386,7 +386,7 @@ func (a *DeviceAPIService) SetDeviceCapacityLimitGen2Execute(r ApiSetDeviceCapac
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/Device/{deviceId}/action/setDeviceCapacityLimit"
+	localVarPath := localBasePath + "/instances/Device::{deviceId}/action/setDeviceCapacityLimit"
 	localVarPath = strings.Replace(localVarPath, "{"+"deviceId"+"}", url.PathEscape(parameterValueToString(r.deviceId, "deviceId")), -1)
 
 	localVarHeaderParams := make(map[string]string)

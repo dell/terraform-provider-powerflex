@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2023-2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -198,6 +198,7 @@ func (r *faultSetResource) Update(ctx context.Context, req resource.UpdateReques
 			resp.Diagnostics.AddError(
 				"Error while updating name of fault set", err.Error(),
 			)
+			return
 		}
 	}
 	response, err := r.system.GetFaultSetByID(state.ID.ValueString())
@@ -253,5 +254,13 @@ func (r *faultSetResource) Delete(ctx context.Context, req resource.DeleteReques
 
 // Function used to ImportState for fault set Resource
 func (r *faultSetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Error while getting fault set", "Please provide a valid fault set ID")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

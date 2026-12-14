@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2024-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -56,7 +56,7 @@ func (r *SdcHostResource) CreateRhel(ctx context.Context, plan models.SdcHostMod
 
 	// install sw
 	debName := "emc-sdc-package.rpm"
-	op, err := sshP.RunWithDir(dir, fmt.Sprintf("MDM_IP=%s rpm -i %s", strings.Join(mdmIPs, ","), debName))
+	op, err := sshP.RunWithDir(dir, fmt.Sprintf("MDM_IP=%s rpm -i %s", client.ShellQuote(strings.Join(mdmIPs, ",")), client.ShellQuote(debName)))
 	if err != nil {
 		respDiagnostics.AddError(
 			"Error installing sdc package",
@@ -131,7 +131,7 @@ func (r *SdcHostResource) DeleteRhel(ctx context.Context, state models.SdcHostMo
 
 	// remove sdc package
 	tflog.Info(ctx, "Removing installed sdc package")
-	op, err = sshP.Run(fmt.Sprintf("rpm -e %s", sdcPkg))
+	op, err = sshP.Run(fmt.Sprintf("rpm -e %s", client.ShellQuote(sdcPkg)))
 	if err != nil {
 		respDiagnostics.AddError(
 			"Error uninstalling package",

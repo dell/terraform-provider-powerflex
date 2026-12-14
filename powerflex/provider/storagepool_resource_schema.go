@@ -255,8 +255,8 @@ var StoragepoolReourceSchema schema.Schema = schema.Schema{
 		},
 		// Gen2 (5.x) attributes
 		"erasure_coding_policy": schema.StringAttribute{
-			Description:         "Erasure Coding policy for the Storage Pool (Gen2 5.x only). Valid values: none, rs_2_1, rs_4_1.",
-			MarkdownDescription: "Erasure Coding policy for the Storage Pool (Gen2 5.x only). Valid values: `none`, `rs_2_1`, `rs_4_1`.",
+			Description:         "Erasure Coding policy for the Storage Pool (Gen2 5.x only). Valid values: none, rs_2_1, rs_4_1. Note: this is not applied at creation time; use the powerflex_storage_pool_erasure_coding resource to set it after the pool is created.",
+			MarkdownDescription: "Erasure Coding policy for the Storage Pool (Gen2 5.x only). Valid values: `none`, `rs_2_1`, `rs_4_1`. **Note**: this is not applied at creation time; use the `powerflex_storage_pool_erasure_coding` resource to set it after the pool is created.",
 			Optional:            true,
 			Computed:            true,
 			Validators: []validator.String{stringvalidator.OneOf(
@@ -290,6 +290,18 @@ var StoragepoolReourceSchema schema.Schema = schema.Schema{
 				"None",
 				"Normal",
 			)},
+		},
+		"physical_size_gb": schema.Int64Attribute{
+			Description:         "Physical size of the Storage Pool in GB (Gen2 5.x only). Required when creating a Gen2 Erasure Coding Storage Pool unless use_all_available_capacity is set.",
+			MarkdownDescription: "Physical size of the Storage Pool in GB (Gen2 5.x only). Required when creating a Gen2 Erasure Coding Storage Pool unless `use_all_available_capacity` is set.",
+			Optional:            true,
+			Computed:            true,
+		},
+		"use_all_available_capacity": schema.BoolAttribute{
+			Description:         "Whether to use all available capacity for the Storage Pool (Gen2 5.x only). Required when creating a Gen2 Erasure Coding Storage Pool unless physical_size_gb is set.",
+			MarkdownDescription: "Whether to use all available capacity for the Storage Pool (Gen2 5.x only). Required when creating a Gen2 Erasure Coding Storage Pool unless `physical_size_gb` is set.",
+			Optional:            true,
+			Computed:            true,
 		},
 	},
 }

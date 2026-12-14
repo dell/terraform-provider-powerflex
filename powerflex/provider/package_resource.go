@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2023-2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -326,5 +326,13 @@ func (r *packageResource) Delete(ctx context.Context, req resource.DeleteRequest
 }
 
 // ImportState imports the resource
-func (r *packageResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+// Import is not supported for this resource (documented in docs/resources/package.md).
+// Leaving state unset here (rather than a no-op) previously surfaced a
+// confusing framework-level "Value Conversion Error" for any import attempt
+// instead of a clear message.
+func (r *packageResource) ImportState(_ context.Context, _ resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resp.Diagnostics.AddError(
+		"Import Not Supported",
+		"Import functionality is not supported for powerflex_package.",
+	)
 }

@@ -174,7 +174,7 @@ func (a *StorageNodeAPIService) DeleteStorageNodeExecute(r ApiDeleteStorageNodeR
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/StorageNode/{nodeId}"
+	localVarPath := localBasePath + "/instances/StorageNode::{nodeId}"
 	localVarPath = strings.Replace(localVarPath, "{"+"nodeId"+"}", url.PathEscape(parameterValueToString(r.nodeId, "nodeId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
@@ -269,7 +269,7 @@ func (a *StorageNodeAPIService) GetStorageNodeExecute(r ApiGetStorageNodeRequest
 		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/StorageNode/{nodeId}"
+	localVarPath := localBasePath + "/instances/StorageNode::{nodeId}"
 	localVarPath = strings.Replace(localVarPath, "{"+"nodeId"+"}", url.PathEscape(parameterValueToString(r.nodeId, "nodeId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
@@ -476,7 +476,7 @@ func (a *StorageNodeAPIService) SetStorageNodeNameExecute(r ApiSetStorageNodeNam
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/instances/StorageNode/{nodeId}/action/setStorageNodeName"
+	localVarPath := localBasePath + "/instances/StorageNode::{nodeId}/action/setStorageNodeName"
 	localVarPath = strings.Replace(localVarPath, "{"+"nodeId"+"}", url.PathEscape(parameterValueToString(r.nodeId, "nodeId")), -1)
 
 	localVarHeaderParams := make(map[string]string)

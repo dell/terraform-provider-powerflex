@@ -58,6 +58,7 @@ type deviceGroupV2ItemModel struct {
 	UsableCapacityInKb types.Int64  `tfsdk:"usable_capacity_in_kb"`
 	UsedCapacityInKb   types.Int64  `tfsdk:"used_capacity_in_kb"`
 	Status             types.String `tfsdk:"status"`
+	MediaType          types.String `tfsdk:"media_type"`
 }
 
 func (d *deviceGroupV2DataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -118,6 +119,10 @@ func (d *deviceGroupV2DataSource) Schema(_ context.Context, _ datasource.SchemaR
 						"status": schema.StringAttribute{
 							Computed:    true,
 							Description: "Status of the device group.",
+						},
+						"media_type": schema.StringAttribute{
+							Computed:    true,
+							Description: "Media type of the device group.",
 						},
 					},
 				},
@@ -245,6 +250,9 @@ func mapDeviceGroupToItem(group *clientgen.DeviceGroup) deviceGroupV2ItemModel {
 	}
 	if group.Status != nil {
 		item.Status = types.StringValue(*group.Status)
+	}
+	if group.MediaType != nil {
+		item.MediaType = types.StringValue(*group.MediaType)
 	}
 	return item
 }

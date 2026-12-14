@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2023-2024 Dell Inc., or its subsidiaries. All Rights Reserved.
+Copyright (c) 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 Licensed under the Mozilla Public License Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"terraform-provider-powerflex/clientgen"
 	"terraform-provider-powerflex/powerflex/helper"
 
 	"terraform-provider-powerflex/powerflex/models"
@@ -46,8 +47,9 @@ func StoragepoolResource() resource.Resource {
 }
 
 type storagepoolResource struct {
-	client *goscaleio.Client
-	system *goscaleio.System
+	client    *goscaleio.Client
+	system    *goscaleio.System
+	genClient *clientgen.APIClient
 }
 
 func (r *storagepoolResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -69,6 +71,7 @@ func (r *storagepoolResource) Configure(_ context.Context, req resource.Configur
 	}
 
 	r.client = req.ProviderData.(*powerflexProvider).client
+	r.genClient = req.ProviderData.(*powerflexProvider).genClient
 	system, err := helper.GetFirstSystem(r.client)
 	if err != nil {
 		resp.Diagnostics.AddError(
@@ -264,14 +267,103 @@ func (r *storagepoolResource) Create(ctx context.Context, req resource.CreateReq
 		payload.RmcacheWriteHandlingMode = plan.RmCacheWriteHandlingMode.ValueString()
 	}
 
-	// create the storage pool
-	sp, err := pd.CreateStoragePool(payload)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error creating Storage Pool",
-			"Could not create Storage Pool, unexpected error: "+err.Error(),
-		)
-		return
+	// Gen2 (5.x) mode: if any Gen2-only parameter is set, create the storage pool
+	// via the Gen2 API so device_group_id/protection_scheme/compression_method
+	// are actually applied instead of being silently dropped.
+	isGen2 := (!plan.DeviceGroupID.IsNull() && plan.DeviceGroupID.ValueString() != "") ||
+		(!plan.ProtectionScheme.IsNull() && plan.ProtectionScheme.ValueString() != "") ||
+		(!plan.CompressionMethod.IsNull() && plan.CompressionMethod.ValueString() != "")
+
+	var sp string
+
+	if isGen2 {
+		if r.genClient == nil {
+			resp.Diagnostics.AddError(
+				"Gen2 API Client Not Available",
+				"The Gen2 API client is required to create a storage pool using device_group_id, "+
+					"protection_scheme, or compression_method. Ensure the PowerFlex system supports Gen2 APIs (5.0+).",
+			)
+			return
+		}
+
+		if plan.DeviceGroupID.IsNull() || plan.DeviceGroupID.ValueString() == "" {
+			resp.Diagnostics.AddError(
+				"Missing Required Attribute",
+				"device_group_id is required to create a Gen2 Erasure Coding Storage Pool.",
+			)
+			return
+		}
+		if plan.ProtectionScheme.IsNull() || plan.ProtectionScheme.ValueString() == "" {
+			resp.Diagnostics.AddError(
+				"Missing Required Attribute",
+				"protection_scheme is required to create a Gen2 Erasure Coding Storage Pool.",
+			)
+			return
+		}
+		useAllAvailable := !plan.UseAllAvailableCapacity.IsNull() && plan.UseAllAvailableCapacity.ValueBool()
+		hasPhysicalSize := !plan.PhysicalSizeGB.IsNull() && !plan.PhysicalSizeGB.IsUnknown()
+		if !useAllAvailable && !hasPhysicalSize {
+			resp.Diagnostics.AddError(
+				"Missing Required Attribute",
+				"Either physical_size_gb or use_all_available_capacity must be set to create a Gen2 Erasure Coding Storage Pool.",
+			)
+			return
+		}
+
+		// The Gen2 EC creation API only accepts a small, fixed set of fields
+		// (protectionDomainId, deviceGroupId, gen, name, compressionMethod,
+		// numDataSlices, numProtectionSlices, and one of physicalSizeGB /
+		// useAllAvailableCapacity). mediaType, use_rmcache, use_rfcache,
+		// zero_padding_enabled, spare_percentage, rm_cache_write_handling_mode,
+		// and erasure_coding_policy are not accepted here; the real API rejects
+		// them as illegal parameters or, for erasure_coding_policy, has no such
+		// field at creation time at all (use powerflex_storage_pool_erasure_coding
+		// after creation instead).
+		gen2Payload := clientgen.StoragePoolParamGen2{
+			Name:               plan.Name.ValueString(),
+			ProtectionDomainId: pd.ProtectionDomain.ID,
+			Gen:                clientgen.PtrString("EC"),
+			DeviceGroupId:      clientgen.PtrString(plan.DeviceGroupID.ValueString()),
+		}
+		// Protection scheme determines the data/protection slice counts;
+		// it is never sent to the API as a raw string.
+		numDataSlices := "2"
+		numProtectionSlices := "2"
+		if plan.ProtectionScheme.ValueString() == "EightPlusTwo" {
+			numDataSlices = "8"
+		}
+		gen2Payload.NumDataSlices = clientgen.PtrString(numDataSlices)
+		gen2Payload.NumProtectionSlices = clientgen.PtrString(numProtectionSlices)
+
+		if !plan.CompressionMethod.IsNull() && plan.CompressionMethod.ValueString() != "" {
+			gen2Payload.CompressionMethod = clientgen.PtrString(plan.CompressionMethod.ValueString())
+		}
+		if useAllAvailable {
+			gen2Payload.UseAllAvailableCapacity = clientgen.PtrBool(true)
+		} else {
+			gen2Payload.PhysicalSizeGB = clientgen.PtrString(strconv.FormatInt(plan.PhysicalSizeGB.ValueInt64(), 10))
+		}
+
+		result, _, err2 := r.genClient.StoragePoolAPI.CreateStoragePoolGen2(ctx).StoragePoolParamGen2(gen2Payload).Execute()
+		if err2 != nil {
+			resp.Diagnostics.AddError(
+				"Error creating Storage Pool",
+				"Could not create Storage Pool, unexpected error: "+err2.Error(),
+			)
+			return
+		}
+		sp = result.GetId()
+	} else {
+		// create the storage pool (Gen1)
+		var err2 error
+		sp, err2 = pd.CreateStoragePool(payload)
+		if err2 != nil {
+			resp.Diagnostics.AddError(
+				"Error creating Storage Pool",
+				"Could not create Storage Pool, unexpected error: "+err2.Error(),
+			)
+			return
+		}
 	}
 	initialSpResponse, err := pd.FindStoragePool(sp, "", "")
 	if err != nil {
@@ -738,5 +830,14 @@ func (r *storagepoolResource) Delete(ctx context.Context, req resource.DeleteReq
 
 // Function used to ImportState for Storagepool Resource
 func (r *storagepoolResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty (it only sets the
+	// id attribute when non-empty, to support identity-based import). Without
+	// this guard, importing with an empty ID leaves the entire state null,
+	// which Read() cannot handle and surfaces a confusing framework-level
+	// "Value Conversion Error" instead of a clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Could not get storagepool", "Please provide a valid storage pool ID")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

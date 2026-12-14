@@ -23,11 +23,13 @@ import (
 
 	"terraform-provider-powerflex/clientgen"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
@@ -57,6 +59,7 @@ type deviceGroupV2ResourceModel struct {
 	UsableCapacityInKb types.Int64  `tfsdk:"usable_capacity_in_kb"`
 	UsedCapacityInKb   types.Int64  `tfsdk:"used_capacity_in_kb"`
 	Status             types.String `tfsdk:"status"`
+	MediaType          types.String `tfsdk:"media_type"`
 }
 
 func (r *deviceGroupV2Resource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -89,6 +92,20 @@ func (r *deviceGroupV2Resource) Schema(_ context.Context, _ resource.SchemaReque
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
+			},
+			"media_type": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Media type of the device group. Valid values are 'HDD', 'SSD', 'PMEM'.",
+				MarkdownDescription: "Media type of the device group. Valid values are `HDD`, `SSD`, `PMEM`.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+				Validators: []validator.String{stringvalidator.OneOf(
+					"PMEM",
+					"HDD",
+					"SSD",
+				)},
 			},
 			"num_of_devices": schema.Int64Attribute{
 				Computed:            true,
@@ -153,6 +170,9 @@ func (r *deviceGroupV2Resource) Create(ctx context.Context, req resource.CreateR
 	}
 	if !plan.Name.IsNull() && !plan.Name.IsUnknown() {
 		params.Name = clientgen.PtrString(plan.Name.ValueString())
+	}
+	if !plan.MediaType.IsNull() && !plan.MediaType.IsUnknown() {
+		params.MediaType = clientgen.PtrString(plan.MediaType.ValueString())
 	}
 
 	tflog.Debug(ctx, "Creating Device Group")
@@ -298,6 +318,14 @@ func (r *deviceGroupV2Resource) Delete(ctx context.Context, req resource.DeleteR
 }
 
 func (r *deviceGroupV2Resource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	// ImportStatePassthroughID is a no-op when req.ID is empty, which would
+	// otherwise leave the whole state null and surface a confusing
+	// framework-level "Value Conversion Error" from Read() instead of a
+	// clear message.
+	if req.ID == "" {
+		resp.Diagnostics.AddError("Error Reading Device Group", "Please provide a valid device group ID")
+		return
+	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
@@ -327,5 +355,10 @@ func (r *deviceGroupV2Resource) mapDeviceGroupToState(group *clientgen.DeviceGro
 	}
 	if group.Status != nil {
 		model.Status = types.StringValue(*group.Status)
+	}
+	if group.MediaType != nil {
+		model.MediaType = types.StringValue(*group.MediaType)
+	} else {
+		model.MediaType = types.StringNull()
 	}
 }
